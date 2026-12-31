@@ -4,3 +4,6 @@ node_modules/
 amplify.local.json
 .env*
 dist/
+# Session notes, kept on this Mac only
+HANDOFF.md
+CLAUDE.md
