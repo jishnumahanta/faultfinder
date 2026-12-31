@@ -1,0 +1,20 @@
+$ aws amplifygen3 deploy --prebuilt public
+Deploying to App "faultfinder"
+→ Uploading files
+✓ Files uploaded in 0.5s
+
+DeploymentID na8ozgiba6 created in Environment preview!
+  Visit:    URL Pending
+  Monitor:  https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/faultfinder/deployments/preview/na8ozgiba6
+The deployment URL will be shown once the deployment completes.
+  → Queued...
+  ✓ Built in 0.4s
+  ✓ Deployed in 0.9s
+  ✓ Deployment succeeded! (3.3s)
+
+DeploymentID na8ozgiba6 created in Environment preview!
+  Visit:    https://preview-lyif--faultfinder.amplify.app
+  Monitor:  https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/faultfinder/deployments/preview/na8ozgiba6
+A new URL can take up to a minute to reach every edge location, so the first visitors may see intermittent errors. No action is needed.
+✓ https://preview-lyif--faultfinder.amplify.app answers 200
+# exit 0

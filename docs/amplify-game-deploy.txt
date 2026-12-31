@@ -1,0 +1,16 @@
+$ aws amplifygen3 deploy
+Deploying to App "faultfinder"
+→ Uploading files
+✓ Files uploaded in 0.7s
+
+DeploymentID ei68l4q8s1 created in Environment preview!
+  Visit:    https://preview-lyif--faultfinder.amplify.app
+  Monitor:  https://ap-south-1.console.aws.amazon.com/amplifygen3/apps/faultfinder/deployments/preview/ei68l4q8s1
+  → Queued...
+  → In progress...
+  ✓ Built in 4.1s
+  ✓ Deployed in 0.9s
+  ✓ Deployment succeeded! (7.1s)
+✓ https://preview-lyif--faultfinder.amplify.app answers 200 after 1s
+The change reaches all visitors in about 5 to 10 seconds.
+# exit 0

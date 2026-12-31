@@ -1,0 +1,84 @@
+:root {
+  --mat: #1f5270; --mat-line: #2d6282; --sheet: #fbfcfc; --ink: #17242b; --quiet: #52646d;
+  --case: #f2bf27; --lcd: #c9d5c2; --red: #cf2e2b; --black: #14191c;
+  font: 16px/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: var(--sheet);
+  background: var(--mat);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  background-image: linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+#app { max-width: 1080px; margin: 0 auto; padding: 1rem; }
+h1, h2 { margin: 0; line-height: 1.2; }
+h1 { font-size: 1.5rem; }
+h2 { font-size: 1.15rem; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+nav { display: flex; gap: 0.35rem; }
+nav a { display: grid; place-content: center; width: 44px; height: 44px; border: 2px solid var(--sheet); border-radius: 50%; color: inherit; text-decoration: none; font-weight: 700; }
+nav a[aria-current] { background: var(--sheet); color: var(--mat); }
+nav a.done { border-color: var(--case); box-shadow: 0 0 0 2px var(--case); }
+main { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "bench meter" "bench notes"; grid-template-rows: auto 1fr; align-items: start; }
+.bench { grid-area: bench; }
+.bench > p { margin: 0.25rem 0 0.75rem; max-width: 60ch; }
+.sheet { background: var(--sheet); color: var(--ink); border-radius: 6px; padding: 0.5rem; }
+.sheet > svg { display: block; width: 100%; max-height: 62vh; }
+.ink { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg text { fill: var(--ink); font-size: 13px; }
+svg .part { font-weight: 700; }
+svg .value { font-weight: 400; fill: var(--quiet); }
+svg .middle { text-anchor: middle; }
+svg .name { font-weight: 700; font-size: 14px; }
+.point { cursor: pointer; outline: none; }
+.hit { fill: transparent; }
+.pad { fill: var(--case); stroke: var(--ink); stroke-width: 2; }
+.point:hover .hit, .point:focus-visible .hit { fill: rgb(242 191 39 / 0.3); }
+.point:focus-visible .hit { stroke: var(--ink); stroke-width: 2; }
+.clip { stroke: var(--sheet); stroke-width: 2.5; }
+.clip.red { fill: var(--red); }
+.clip.black { fill: var(--black); }
+.scope { margin: 0.5rem 0 0; }
+.scope svg { display: block; width: 100%; background: #10262b; border-radius: 4px; }
+.scope path { stroke: #2f555a; fill: none; }
+.scope polyline { fill: none; stroke: #7dffb0; stroke-width: 2; }
+.scope figcaption { font-size: 0.85rem; color: var(--quiet); }
+.meter { grid-area: meter; background: var(--case); color: var(--ink); border-radius: 22px; padding: 1rem; }
+.lcd { display: block; background: var(--lcd); border: 6px solid var(--black); border-radius: 10px; padding: 0.4rem 0.75rem; }
+.digits { display: block; font-size: 2.75rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; line-height: 1.2; }
+.lcd-note { display: block; font-size: 0.85rem; min-height: 1.5em; }
+.power, .hint { margin: 0.4rem 0; font-size: 0.85rem; }
+button, select { font: inherit; min-height: 44px; border-radius: 8px; border: 2px solid var(--black); background: var(--sheet); color: var(--ink); padding: 0.25rem 0.6rem; }
+button { cursor: pointer; font-weight: 600; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+header :focus-visible, .notes :focus-visible { outline-color: var(--case); }
+.modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.35rem; }
+.modes button[aria-pressed="true"] { background: var(--black); color: var(--sheet); }
+.probes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin-top: 0.75rem; }
+.probes .red[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+.probes .black[aria-pressed="true"] { background: var(--black); color: #fff; }
+.notes { grid-area: notes; }
+.answer { display: grid; gap: 0.5rem; margin-bottom: 1.5rem; }
+.answer button { background: var(--case); }
+.verdict { margin: 0; padding: 0.6rem 0.75rem; border-radius: 8px; background: var(--sheet); color: var(--ink); border-left: 8px solid var(--red); }
+.verdict.right { border-left-color: #1d8a4a; }
+.verdict a { color: var(--mat); font-weight: 700; }
+ol { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--mat-line); font-size: 0.9rem; }
+li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.empty { margin: 0.5rem 0 0; }
+.sheet:has(.scope) > svg { max-height: 44vh; }
+.scope svg { max-height: 130px; }
+@media (max-width: 760px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bench" "meter" "notes"; grid-template-rows: auto; }
+  /* The meter stays on screen, so a reading is visible while you tap the circuit. */
+  .meter { position: sticky; bottom: 0; z-index: 1; margin: 0 -1rem; border-radius: 18px 18px 0 0; padding: 0.6rem 0.75rem; }
+  .lcd { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border-width: 4px; }
+  .digits { order: 2; font-size: 1.9rem; white-space: nowrap; }
+  .power, .hint { display: none; }
+  .modes { display: flex; overflow-x: auto; margin-top: 0.4rem; padding-bottom: 2px; }
+  .modes button { flex: none; }
+  .probes { margin-top: 0.35rem; }
+}
