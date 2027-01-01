@@ -5,7 +5,7 @@ import { breakPart } from '../engine/faults.ts';
 import { PUZZLES } from '../src/boards.ts';
 import { CIRCUITS, type XY } from '../src/circuits.ts';
 import { measure, MODES, testPoints, type Mode } from '../src/game.ts';
-import { FAULT, STEPS } from '../src/lesson.ts';
+import { LESSONS } from '../src/lessons.ts';
 import { fill } from '../src/words.ts';
 
 const unique = (ids: string[]) => assert.equal(new Set(ids).size, ids.length, ids.join());
@@ -159,12 +159,23 @@ test('the numbers in the text are what the meter shows', () => {
 
 test('the readings filled into a text name real points, and nothing is left unfilled', () => {
   const texts = [...CIRCUITS.map((c) => ({ c, text: c.about, fault: undefined })), ...PUZZLES.flatMap((p) => [p.complaint, p.debrief].map((text) => ({ c: p.circuit, text, fault: p.fault }))),
-    ...STEPS.flatMap((s) => [s.ask, s.learn].map((text) => ({ c: CIRCUITS.find((c) => c.id === 'voltage-divider')!, text, fault: FAULT })))];
+    ...LESSONS.flatMap((l) => l.steps.flatMap((s) => (s.kind === 'probe' ? [s.ask, s.learn] : [s.ask, s.why, s.no])).map((text) => ({ c: l.circuit, text, fault: l.fault })))];
   for (const { c, text, fault } of texts) {
     for (const [, mode, red, black = 'gnd'] of text.matchAll(/\{(?:ok )?(\w+) (\w+)(?: (\w+))?\}/g)) {
       assert.ok(MODES.some((m) => m.id === mode) && red !== black && red in c.layout.points && black in c.layout.points, text);
     }
     assert.doesNotMatch(fill(c, text, fault), /[{}]|NaN|undefined/);
+  }
+});
+
+test('the lessons cover every board once, and each question has its answer among the options', () => {
+  assert.deepEqual(LESSONS.flatMap((l) => l.then).sort(), PUZZLES.map((p) => p.id).sort());
+  for (const l of LESSONS) {
+    for (const s of l.steps) {
+      if (s.kind === 'quiz') assert.ok(s.options.includes(s.right), l.id);
+      else assert.ok(s.red in l.circuit.layout.points && s.black in l.circuit.layout.points && s.red !== s.black, l.id);
+    }
+    for (const text of [l.title, l.goal]) assert.doesNotMatch(text, /[!—]/);
   }
 });
 

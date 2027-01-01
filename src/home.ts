@@ -3,8 +3,9 @@ import { rowOf, tableOf } from './analysis.ts';
 import { PUZZLES, type Puzzle } from './boards.ts';
 import { CIRCUITS } from './circuits.ts';
 import { html, raw, type Markup } from './html.ts';
-import { drawing, thumb } from './schematic.ts';
+import { schematic, thumb } from './schematic.ts';
 import { count, fill } from './words.ts';
+import { marks } from './progress.ts';
 
 type Solved = Record<string, number>;
 /** The groups on the practice page. */
@@ -15,14 +16,14 @@ const nextOf = (solved: Solved) => PUZZLES.find((p) => !(p.id in solved)) ?? PUZ
 
 export const header = (page: string): Markup => html`<header>
   <a class="brand" href="#/">Fault Finder</a>
-  <nav aria-label="Main">${[['#/practice', 'Practice'], ['#/guide', 'Guide'], ['#/teach', 'Teachers']].map(([to, name]) =>
+  <nav aria-label="Main">${[['#/learn', 'Learn'], ['#/practice', 'Practice'], ['#/lab', 'Lab'], ['#/teach', 'Teachers']].map(([to, name]) =>
     html`<a href="${to}" ${page === to ? html`aria-current="page"` : ''}>${name}</a>`)}</nav>
 </header>`;
 
 const litOn = (p: Puzzle) => tableOf(p.circuit.id).lit[rowOf(p.circuit.id, p.fault)];
 const cards = (list: Puzzle[], solved: Solved): Markup => html`<ul class="boards pictured">${list.map((p) => html`<li><a href="#/board/${p.id}">
   ${raw(thumb(p.circuit, litOn(p)))}<div><b>${PUZZLES.indexOf(p) + 1}. ${p.title}</b><span>${fill(p.circuit, p.complaint, p.fault)}</span>
-  <small>${p.circuit.name}</small>${p.id in solved ? html`<em>Solved in ${count(solved[p.id], 'reading')}</em>` : ''}</div></a></li>`)}</ul>`;
+  <small>${p.circuit.name}</small>${p.id in solved ? html`<em>${marks()[p.id] ? html`<span class="stars">${'★'.repeat(marks()[p.id].stars)}</span> ` : ''}Solved in ${count(solved[p.id], 'reading')}</em>` : ''}</div></a></li>`)}</ul>`;
 
 export function home(solved: Solved): Markup {
   const next = nextOf(solved), started = Object.keys(solved).length > 0;
@@ -31,8 +32,11 @@ export function home(solved: Solved): Markup {
     <section class="hero">
       <div><h1>This board is dead. Find the broken part.</h1>
       <p>Put a meter on a faulty circuit, read the voltages and work out what failed. It is practice for the part of electronics that lectures skip, with no lab, no parts and nothing to burn.</p>
-      <p class="row"><a class="button" href="#/board/${next.id}">${started ? 'Next board' : 'Start with the first board'}</a> <a class="button plain" href="#/example">See what a teacher sees</a></p></div>
-      <a class="sheet still picture" href="#/board/${PUZZLES[0].id}"><span class="sr">${PUZZLES[0].title}: open the first board</span>${raw(drawing(PUZZLES[0].circuit, null, null, ['D2']).replace('role="group" aria-label="Circuit diagram"', 'aria-hidden="true"'))}</a>
+      <p class="row"><a class="button" href="#/learn">${started ? 'Continue learning' : 'Learn from zero'}</a> <a class="button plain" href="#/board/${next.id}">${started ? 'Next board' : 'Jump to a board'}</a></p>
+      <p class="quiet"><a href="#/example">Teacher? See what you would see</a></p></div>
+      <div class="try"><div class="sheet">${raw(schematic(PUZZLES[0].circuit, null, 'gnd', ['D2']))}</div>
+        <p class="lcd" id="hero-meter"><span class="digits">- - -</span><span class="lcd-note">Try it: tap a yellow point to measure it.</span></p></div>
+
     </section>
     <section class="code-entry">
       <form class="join" data-form="join"><label for="code">Has your teacher given you a code?</label>
@@ -41,7 +45,7 @@ export function home(solved: Solved): Markup {
     </section>
     <section id="practice"><h2>${PUZZLES.length} practice boards, ${CIRCUITS.length} circuits</h2><p>From a dark lamp to an amplifier that distorts. No account needed.</p>
       ${cards(PUZZLES.slice(PUZZLES.indexOf(next)).filter((p) => !(p.id in solved) || p === next).slice(0, 3), solved)}
-      <p class="row"><a class="button" href="#/practice">See all the boards</a> <a class="button plain" href="#/guide">New to this? Learn to probe</a></p></section>
+      <p class="row"><a class="button" href="#/practice">See all the boards</a> <a class="button plain" href="#/lab">Break parts in the lab</a></p></section>
     <section class="teachers"><h2>For a class</h2>
       <ol class="steps">
         <li><b>Break something.</b> Choose a circuit and the part that fails. Fault Finder checks that a meter can find it.</li>
@@ -68,9 +72,9 @@ const setting = (name: string, power: boolean, text: string) =>
   html`<li><h3>${name}</h3><span class="tag ${power ? 'on' : ''}">Power ${power ? 'on' : 'off'}</span><p>${text}</p></li>`;
 
 export const guide = (): Markup => html`${header('#/guide')}<main class="page">
-  <h1>How to probe a dead board</h1>
-  <p>The quickest way to learn is to do it once. This board has a fault. Follow the steps and find it.</p>
-  <div id="lesson"></div>
+  <h1>Meter reference</h1>
+  <p>Keep this handy while you practise. To learn by doing, take the lessons.</p>
+  <p class="row"><a class="button" href="#/learn">Go to the lessons</a></p>
   <section><h2>The same method works on any board</h2>
     <ol class="steps">
       <li><b>Read the complaint.</b> What still works? If one lamp is lit, the supply is good.</li>

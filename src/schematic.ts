@@ -3,7 +3,7 @@ import type { Part } from '../engine/circuit.ts';
 import type { Circuit, XY } from './circuits.ts';
 
 const si = (v: number, unit: string) =>
-  v >= 1e6 ? `${v / 1e6} M${unit}` : v >= 1e3 ? `${v / 1e3} k${unit}` : v >= 1 ? `${v} ${unit}` : v >= 1e-6 ? `${+(v * 1e6).toFixed(3)} µ${unit}` : `${Math.round(v * 1e9)} n${unit}`;
+  v >= 1e6 ? `${v / 1e6} M${unit}` : v >= 1e3 ? `${v / 1e3} k${unit}` : v >= 1 ? `${v} ${unit}` : v >= 1e-6 ? `${+(v * 1e6).toFixed(3)} μ${unit}` : `${Math.round(v * 1e9)} n${unit}`;
 
 function valueOf(p: Part): string {
   switch (p.type) {

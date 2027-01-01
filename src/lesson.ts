@@ -1,74 +1,77 @@
-/** The guided board in the guide: one fault, found one tap at a time. */
-import type { Fault } from '../engine/faults.ts';
-import { lookup, rowOf } from './analysis.ts';
+/** Plays one lesson: tap to probe, answer a question, see why. */
+import { lookup, rowOf, healthyRow } from './analysis.ts';
 import { beep, modeButtons } from './bench.ts';
-import { divider as circuit } from './circuits.ts';
 import { formatValue, MODES, type Mode } from './game.ts';
 import { html, put, raw, say } from './html.ts';
+import type { Lesson } from './lessons.ts';
+import { choices } from './pick.ts';
+import { finishLesson } from './progress.ts';
 import { schematic } from './schematic.ts';
 import { fill, labelOf } from './words.ts';
 
-export const FAULT: Fault = { part: 'R3', kind: 'open' };
-interface Step { mode: Mode; red: string; ask: string; learn: string }
-
-/** The black probe stays on GND all the way. */
-export const STEPS: Step[] = [
-  { mode: 'dcv', red: 'vcc', ask: 'The complaint: B should read {ok dcv b}, but it is far too high. First check the supply. Tap V+ to put the red probe there.',
-    learn: '{dcv vcc}. The supply is good, so leave it alone.' },
-  { mode: 'dcv', red: 'a', ask: 'Now go to the middle. Tap A. A healthy board reads {ok dcv a} there.',
-    learn: '{dcv a}, the same as V+. R1 loses no voltage, so no current flows through it. The path must be broken further down.' },
-  { mode: 'dcv', red: 'b', ask: 'Follow the voltage down. Tap B.',
-    learn: '{dcv b}. The voltage gets through R2 too, and stops here. Only R3 is left between B and GND.' },
-  { mode: 'ohm', red: 'b', ask: 'Now prove it. Choose the resistance setting. The board power goes off, and the meter tests the part itself.',
-    learn: '{ohm b gnd} means no path at all. A healthy board reads {ok ohm b gnd} here. R3 is open, and you proved it with four readings.' },
-];
-
-export function lesson(root: HTMLElement) {
-  let at = 0, done = false, mode: Mode = 'dcv', red: string | null = null, nudge = '';
-  const row = rowOf(circuit.id, FAULT), words = (text: string) => fill(circuit, text, FAULT);
+export function lesson(root: HTMLElement, data: Lesson, after: (done: boolean) => ReturnType<typeof html>) {
+  const { circuit, fault, steps } = data;
+  let at = 0, done = false, mode: Mode = 'dcv', red: string | null = null, black = 'gnd', nudge = '', picked = '', finished = false;
+  const row = fault ? rowOf(circuit.id, fault) : healthyRow(circuit.id), words = (text: string) => fill(circuit, text, fault);
 
   const render = () => {
-    const step = STEPS[at], value = red ? lookup(circuit.id, row, { mode, red, black: 'gnd' }) : null, last = at === STEPS.length - 1;
-    put(root, html`<section class="lesson" aria-label="Guided board">
-      <div class="coach"><p class="who">Step ${at + 1} of ${STEPS.length}</p>
-        <p class="ask">${words(done ? step.learn : step.ask)}</p>
-        ${nudge ? html`<p class="quiet">${nudge}</p>` : ''}
-        ${!done ? '' : last ? html`<p class="row"><a class="button" href="#/practice">Now try one alone</a> <button type="button" class="plain" data-go="again" data-key="go">Do it again</button></p>`
-          : html`<p><button type="button" class="button" data-go="next" data-key="go">Next step</button></p>`}</div>
-      <div class="sheet">${raw(schematic(circuit, red, 'gnd'))}</div>
+    const step = steps[at], last = at === steps.length - 1;
+    const value = red ? lookup(circuit.id, row, { mode, red, black }) : null;
+    const explain = step.kind === 'probe' ? step.learn : step.why;
+    put(root, html`<section class="lesson" aria-label="${data.title}">
+      <div class="coach">
+        <div class="dots" role="img" aria-label="Step ${at + 1} of ${steps.length}">${steps.map((_, i) => html`<i class="${i < at || finished ? 'done' : i === at ? 'now' : ''}"></i>`)}</div>
+        <p class="ask">${words(step.ask)}</p>
+        ${step.kind === 'quiz' ? choices('quiz', 'Your answer', step.options.map((o) => ({ value: o, label: o })), picked, done) : ''}
+        ${done ? html`<p class="verdict right">${step.kind === 'quiz' ? 'Right. ' : ''}${words(explain)}</p>` : nudge ? html`<p class="verdict wrong">${nudge}</p>` : ''}
+        ${!done || finished ? '' : html`<p><button type="button" class="button" data-go="${last ? 'finish' : 'next'}" data-key="go">${last ? 'Finish the lesson' : 'Next step'}</button></p>`}
+        ${finished ? after(true) : ''}</div>
+      <div class="sheet">${raw(schematic(circuit, red, black))}</div>
       <div class="dmm"><output class="lcd" aria-live="off"><span class="digits">${value === null ? '- - -' : formatValue(mode, value)}</span>
-        <span class="lcd-note">${red ? `${labelOf(circuit, red)} to GND` : 'Black is on GND'}. Power ${MODES.find((m) => m.id === mode)!.powered ? 'on' : 'off'}.</span></output>
+        <span class="lcd-note">${red ? `${labelOf(circuit, red)} to ${labelOf(circuit, black)}` : `Black is on ${labelOf(circuit, black)}`}. Power ${MODES.find((m) => m.id === mode)!.powered ? 'on' : 'off'}.</span></output>
         ${modeButtons(mode)}</div></section>`);
-    if (!done) root.querySelector(step.mode === mode ? `[data-point="${step.red}"]` : `[data-mode="${step.mode}"]`)?.classList.add('target');
+    if (!done && step.kind === 'probe') root.querySelector(step.mode === mode ? `[data-point="${step.red}"]` : `[data-mode="${step.mode}"]`)?.classList.add('target');
+  };
+
+  /** A new step may move the black probe. */
+  const enter = () => {
+    const step = steps[at];
+    done = false; nudge = ''; picked = '';
+    if (step.kind === 'probe' && step.black !== black) { black = step.black; red = null; }
   };
 
   const act = (target: Element) => {
     const el = target.closest<HTMLElement>('[data-point], [data-mode], [data-go]');
     if (!el) return;
     const { point, mode: chosen, go } = el.dataset;
-    nudge = '';
-    if (go) {
-      at = go === 'next' ? at + 1 : 0;
-      done = false;
-      if (go === 'again') { mode = 'dcv'; red = null; }
-      render();
-      say(words(STEPS[at].ask));
-      // The button is gone, so the keyboard goes to what comes next.
-      return root.querySelector<HTMLElement>('.target')?.focus({ preventScroll: true });
+    if (go === 'next') {
+      at++; enter(); render(); say(words(steps[at].ask));
+      return root.querySelector<HTMLElement>('.target, input[name="quiz"]')?.focus({ preventScroll: true });
     }
+    if (go === 'finish') { finished = true; finishLesson(data.id); render(); return say('Lesson finished.'); }
     if (point) red = point;
     if (chosen) mode = chosen as Mode;
-    if (mode === 'beep' && red && lookup(circuit.id, row, { mode, red, black: 'gnd' }) < 30) beep();
-    const step = STEPS[at];
-    if (mode === step.mode && red === step.red) done = true;
-    else if (!done) nudge = 'You can look around as much as you like. The glowing spot is the next step.';
+    if (mode === 'beep' && red && lookup(circuit.id, row, { mode, red, black }) < 30) beep();
+    const step = steps[at];
+    if (step.kind === 'probe' && mode === step.mode && red === step.red) done = true;
+    else if (!done && step.kind === 'probe') nudge = 'Look around as much as you like. The glowing spot is the next step.';
     render();
-    say(words(done ? step.learn : nudge));
+    say(words(done ? (step.kind === 'probe' ? step.learn : step.why) : nudge));
   };
   root.onclick = (e) => act(e.target as Element);
   root.onkeydown = (e) => {
     const target = e.target as Element;
     if ((e.key === 'Enter' || e.key === ' ') && target.matches('[data-point]')) { e.preventDefault(); act(target); }
   };
+  root.onchange = (e) => {
+    const step = steps[at], { value } = e.target as HTMLInputElement;
+    if (step.kind !== 'quiz') return;
+    picked = value;
+    done = value === step.right;
+    nudge = done ? '' : `Not quite. ${words(step.no)}`;
+    render();
+    say(done ? words(step.why) : nudge);
+  };
+  enter();
   render();
 }

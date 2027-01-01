@@ -2,11 +2,13 @@
 import qrcode from 'qrcode-generator';
 import { accepted, healthyRow, lookup, guided, rowOf, tableOf } from './analysis.ts';
 import * as api from './backend.ts';
+import { PUZZLES } from './boards.ts';
 import { CIRCUITS } from './circuits.ts';
 import { formatValue } from './game.ts';
 import { header } from './home.ts';
 import { html, put, raw, type Markup } from './html.ts';
 import { boardFor, plantable } from './plant.ts';
+import { recall, remember } from './store.ts';
 import { results } from './results.ts';
 import { choices, kindLabel, partChoices } from './pick.ts';
 import { drawing, thumb } from './schematic.ts';
@@ -14,6 +16,22 @@ import { answerText, count, faultText, fill } from './words.ts';
 
 const linkTo = (code: string) => `${location.origin}${location.pathname}#/b/${code}`;
 const page = (root: HTMLElement, content: Markup) => put(root, html`${header('#/teach')}<main class="page">${content}</main>`);
+export type Tab = 'boards' | 'new' | 'help';
+const subnav = (at: Tab | 'class') => html`<nav class="subnav" aria-label="Teacher pages">${[['#/teach', 'My boards', 'boards'], ['#/teach/new', 'New board', 'new'], ['#/example', 'Example class', 'example'], ['#/teach/help', 'Help', 'help']].map(([to, name, id]) =>
+  html`<a href="${to}" ${id === at ? html`aria-current="page"` : ''}>${name}</a>`)}</nav>`;
+
+const help = (): Markup => html`<h1>Help for teachers</h1>
+  <ul class="tiles">
+    <li><h2>Make a board</h2><p>Pick a circuit, break one part and write what a user would report. Or start from a ready-made board and change it.</p></li>
+    <li><h2>Share it</h2><p>Send the link, or show the QR code on the screen. Students write a first name and start. They need no account.</p></li>
+    <li><h2>What students see</h2><p>Your title, your complaint and the circuit. Never the fault. Every reading is fetched from the server one at a time.</p></li>
+    <li><h2>Solved</h2><p>How many students named the fault, out of those who opened the board.</p></li>
+    <li><h2>Readings to solve</h2><p>The middle number of readings among students who solved it, next to what a careful search needs.</p></li>
+    <li><h2>Readings that ruled out nothing</h2><p>Probes that could not narrow the suspects. A high share is a good topic for discussion.</p></li>
+    <li><h2>Where the class looked</h2><p>A bigger circle means more readings at that point. Choose a student to replay their search step by step.</p></li>
+    <li><h2>Privacy and limits</h2><p>Only the name a student types is kept. Delete an attempt or a board at any time. 50 boards and 200 students a board.</p></li>
+  </ul>
+  <p class="row"><a class="button" href="#/teach/new">Make a board</a></p>`;
 const problem = (error: string) => (error ? html`<p class="verdict wrong" role="alert">${error}</p>` : '');
 
 function shareBox(code: string): Markup {
@@ -34,8 +52,8 @@ async function copy(button: HTMLElement) {
 }
 
 function signInPage(root: HTMLElement, done: () => void) {
-  let fresh = true, error = '', email = '', busy = false, sent = false;
-  const render = () => page(root, html`<h1>Teachers</h1>
+  let fresh = !recall('teacher', false), error = '', email = '', busy = false, sent = false;
+  const render = () => page(root, html`${subnav('boards')}<h1>Teachers</h1>
     <p>Plant a fault in a circuit, share it with a class, and replay how each student looked for it. Students never need an account.</p>
     <p><a href="#/example">See an example class first</a>, with no account.</p>
     <form class="card" data-form="sign"><h2>${fresh ? 'Create a teacher account' : 'Sign in'}</h2>
@@ -65,7 +83,7 @@ function signInPage(root: HTMLElement, done: () => void) {
     const data = new FormData(form), password = String(data.get('password'));
     email = String(data.get('email')); busy = true; error = '';
     form.querySelector('button')!.disabled = true;
-    try { await (fresh ? api.signUp : api.signIn)(email, password); return done(); }
+    try { await (fresh ? api.signUp : api.signIn)(email, password); remember('teacher', true); return done(); }
     catch (err) { error = (err as Error).message; }
     busy = false;
     render();
@@ -89,16 +107,17 @@ export function resetPage(root: HTMLElement, token: string) {
   };
 }
 
-export async function teach(root: HTMLElement, live: () => boolean) {
+export async function teach(root: HTMLElement, live: () => boolean, tab: Tab = 'boards') {
+  if (tab === 'help') return page(root, html`${subnav('help')}${help()}`);
   page(root, html`<p class="note">Checking your sign-in.</p>`);
   let who, boards: Awaited<ReturnType<typeof api.myBoards>>;
   try {
     who = await api.teacher();
     if (!live()) return;
-    if (!who) return signInPage(root, () => live() && teach(root, live));
+    if (!who) return signInPage(root, () => live() && teach(root, live, tab));
     boards = await api.myBoards();
   } catch (e) {
-    return live() && page(root, html`<h1>Teachers</h1>${problem((e as Error).message)}<p><a href="#/example">See an example class</a>, which works without a connection to the server.</p>`);
+    return live() && page(root, html`${subnav(tab)}<h1>Teachers</h1>${problem((e as Error).message)}<p><a href="#/example">See an example class</a>, which works without a connection to the server.</p>`);
   }
   if (!live()) return;
 
@@ -117,27 +136,64 @@ export async function teach(root: HTMLElement, live: () => boolean) {
       <p class="quiet">${lamps.length ? `Lit with this fault: ${lit.join(', ') || 'no lamp'}. ` : ''}The guided readings that prove this fault: ${guided(circuit.id, fault)}.${same.length > 1 ? ` No meter reading can separate these, so each counts as right: ${same.map(answerText).join(', ')}.` : ''}</p>`;
   }
 
-  const render = () => page(root, html`<div class="title-row"><h1>Your boards</h1><p class="quiet">${who.email} <button type="button" class="link" data-do="out" data-key="out">Sign out</button></p></div>
-    ${made ? html`<section class="card made"><h2>${made.title} is ready</h2><p>Students open the link, write a name and start. Show the QR code on a screen, or send the link.</p>${shareBox(made.code)}
-      <p><a href="#/teach/${made.id}">Watch this board</a></p></section>` : ''}
-    ${boards.length ? html`<ul class="boards">${boards.map((b) => html`<li><a href="#/teach/${b.id}"><b>${b.title}</b><span>${faultText(b.fault)}. Code ${b.code}.</span>
-      <em>${b.attempts.length ? `${b.attempts.filter((a) => a.finished_at).length} of ${b.attempts.length} solved` : 'No students yet'}${b.is_open ? '' : ', closed'}</em></a></li>`)}</ul>` : made ? '' : html`<p>You have no boards yet. Plant your first fault below.</p>`}
-    <section><h2>Plant a fault</h2>
-      <div class="plant"><form class="card" data-form="plant">
-        <details class="picker"><summary data-key="circuit">${raw(thumb(circuit))}<span><small>Circuit</small><b>${circuit.name}</b></span><i>Change</i></summary>
-          <div class="circuits">${CIRCUITS.map((c) => html`<button type="button" data-circuit="${c.id}" data-key="circuit-${c.id}" aria-pressed="${String(c === circuit)}">${raw(thumb(c))}<b>${c.name}</b><small>${count(plantable(c).length, 'fault')}</small></button>`)}</div></details>
-        ${choices('part', 'Break this part', partChoices(circuit.board, faults.map((f) => f.part)), faults[pick].part)}
-        ${choices('fault', 'How it fails', faults.flatMap((f, i) => (f.part === faults[pick].part ? [{ value: String(i), label: kindLabel(f.kind, faultText(f).slice(f.part.length + 1)) }] : [])), String(pick))}
-        <label for="title">Title</label><input id="title" name="title" data-key="title" required maxlength="80" value="${title}" placeholder="One lamp is out">
-        <label for="complaint">What the user reports</label><textarea id="complaint" name="complaint" data-key="complaint" required maxlength="400" rows="3" placeholder="D2 lights up. D1 stays dark.">${complaint}</textarea>
-        <p class="quiet">Write the symptom, not the cause. Students read this first.</p>
-        ${problem(error)}<button data-key="plant">Make the board</button></form>
-      <div>${preview()}</div></div></section>`);
+  /** A ready-made board fills in everything, and the teacher can still change it. */
+  function use(id: string) {
+    const p = PUZZLES.find((x) => x.id === id)!;
+    circuit = p.circuit; faults = plantable(circuit);
+    pick = Math.max(0, faults.findIndex((f) => JSON.stringify(f) === JSON.stringify(p.fault)));
+    title = p.title; complaint = fill(circuit, p.complaint, p.fault);
+  }
+
+  const listPage = () => {
+    const attempts = boards.flatMap((b) => b.attempts), solved = attempts.filter((a) => a.finished_at).length;
+    return html`<div class="title-row"><h1>My boards</h1><p class="quiet">${who.email} <button type="button" class="link" data-do="out" data-key="out">Sign out</button></p></div>
+      ${boards.length ? html`<dl class="facts three"><div><dt>Boards</dt><dd>${boards.length}</dd></div><div><dt>Student attempts</dt><dd>${attempts.length}</dd></div><div><dt>Solved</dt><dd>${solved}</dd></div></dl>
+        <p class="row"><a class="button" href="#/teach/new">Make a new board</a></p>
+        <ul class="boards mine">${boards.map((b) => {
+          const c = CIRCUITS.find((x) => x.id === b.circuit_id);
+          return html`<li><a href="#/teach/${b.id}">${c ? raw(thumb(c)) : ''}<b>${b.title}</b><span>${faultText(b.fault)}. Code ${b.code}.</span>
+            <em>${b.attempts.length ? `${b.attempts.filter((a) => a.finished_at).length} of ${b.attempts.length} solved` : 'No students yet'}${b.is_open ? '' : ', closed'}</em></a>
+            <button type="button" class="plain" data-copy="${linkTo(b.code)}" data-key="copy-${b.id}">Copy the link</button></li>`;
+        })}</ul>`
+        : html`<p>You have no boards yet. It takes about a minute to make one.</p>
+          <ol class="steps"><li><b>Break a part.</b> Choose a circuit and what fails.</li><li><b>Share the link.</b> Students need no account.</li><li><b>Watch them think.</b> Replay every probe.</li></ol>
+          <p class="row"><a class="button" href="#/teach/new">Make your first board</a> <a class="button plain" href="#/example">See an example class</a></p>`}`;
+  };
+
+  const newPage = () => html`<h1>New board</h1>
+    ${made ? html`<section class="card wide made"><h2>${made.title} is ready</h2><p>Students open the link, write a name and start. Show the QR code on a screen, or send the link.</p>${shareBox(made.code)}
+      <p class="row"><a class="button" href="#/teach/${made.id}">Watch this board</a></p></section>` : ''}
+    <div class="plant"><form class="card wide" data-form="plant">
+      <h2><span class="n">1</span> Start here</h2>
+      <p class="quiet">Start from a ready-made board, or choose your own circuit.</p>
+      <details class="picker templates"><summary data-key="template"><span><b>Use a ready-made board</b><small>${PUZZLES.length} to choose from. Their answers are public in Practice.</small></span><i>Choose</i></summary>
+        <div class="list">${PUZZLES.map((p) => html`<button type="button" data-template="${p.id}" data-key="t-${p.id}"><b>${p.title}</b><small>${p.circuit.name}</small></button>`)}</div></details>
+      <details class="picker"><summary data-key="circuit">${raw(thumb(circuit))}<span><small>Circuit</small><b>${circuit.name}</b></span><i>Change</i></summary>
+        <div class="circuits">${CIRCUITS.map((c) => html`<button type="button" data-circuit="${c.id}" data-key="circuit-${c.id}" aria-pressed="${String(c === circuit)}">${raw(thumb(c))}<b>${c.name}</b><small>${count(plantable(c).length, 'fault')}</small></button>`)}</div></details>
+      <h2><span class="n">2</span> Break a part</h2>
+      ${choices('part', 'Break this part', partChoices(circuit.board, faults.map((f) => f.part)), faults[pick].part)}
+      ${choices('fault', 'How it fails', faults.flatMap((f, i) => (f.part === faults[pick].part ? [{ value: String(i), label: kindLabel(f.kind, faultText(f).slice(f.part.length + 1)) }] : [])), String(pick))}
+      <h2><span class="n">3</span> Write the complaint</h2>
+      <label for="title">Title</label><input id="title" name="title" data-key="title" required maxlength="80" value="${title}" placeholder="One lamp is out">
+      <label for="complaint">What the user reports</label><textarea id="complaint" name="complaint" data-key="complaint" required maxlength="400" rows="3" placeholder="D2 lights up. D1 stays dark.">${complaint}</textarea>
+      <p class="quiet">Write the symptom, not the cause. Students read this first. The table beside shows what changed.</p>
+      <h2><span class="n">4</span> Make and share</h2>
+      ${problem(error)}<button data-key="plant">Make the board</button></form>
+      <div>${preview()}</div></div>`;
+
+  const render = () => page(root, html`${subnav(tab)}${tab === 'new' ? newPage() : listPage()}`);
   render();
 
   root.onclick = async (e) => {
     const el = (e.target as Element).closest<HTMLElement>('[data-copy], [data-do]');
     if (el?.dataset.copy) return copy(el);
+    const template = (e.target as Element).closest<HTMLElement>('[data-template]');
+    if (template) {
+      use(template.dataset.template!);
+      template.closest('details')!.open = false;
+      render();
+      return root.querySelector<HTMLElement>('[data-key="template"]')!.focus();
+    }
     const other = (e.target as Element).closest<HTMLElement>('[data-circuit]');
     if (other) {
       circuit = CIRCUITS.find((c) => c.id === other.dataset.circuit)!;
@@ -150,7 +206,7 @@ export async function teach(root: HTMLElement, live: () => boolean) {
       return chosen.scrollIntoView({ block: 'nearest' });
     }
     if (el?.dataset.do === 'out') {
-      try { await api.signOut(); if (live()) void teach(root, live); } catch (err) { error = (err as Error).message; render(); }
+      try { await api.signOut(); if (live()) void teach(root, live, tab); } catch (err) { error = (err as Error).message; render(); }
     }
   };
   root.onchange = (e) => {
@@ -196,7 +252,7 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
   const refresh = async (): Promise<void> => {
     const board = await api.oneBoard(id), circuit = CIRCUITS.find((c) => c.id === board?.circuit_id);
     if (!live()) return;
-    if (!board || !circuit) return page(root, html`<h1>This board is not in your account</h1><p>It may have been deleted, or you may be signed in with another email. <a href="#/teach">Your boards</a></p>`);
+    if (!board || !circuit) return page(root, html`<h1>This board is not in your account</h1><p>It may have been deleted, or you may be signed in with another email. <a href="#/teach">My boards</a></p>`);
     const attempts = await api.attemptsOn(id);
     if (!live()) return;
     if (!stage) {
@@ -210,7 +266,9 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
     active = Date.now();
     screen!.show({
       board, circuit, attempts,
-      above: html`<p class="who"><a href="#/teach">Your boards</a></p>`,
+      above: html`${subnav('class')}<p class="status ${board.is_open ? 'open' : ''}">${board.is_open ? 'Open to students' : 'Closed'} · Code <b class="code">${board.code}</b></p>
+        <p class="row"><button type="button" class="plain" data-copy="${linkTo(board.code)}" data-key="copy-top">Copy the link</button><button type="button" class="plain" data-board="project" data-key="project">Show the QR code full screen</button></p>
+        <dialog class="projector" aria-label="QR code for students">${shareBox(board.code)}<form method="dialog"><button>Close</button></form></dialog>`,
       tools: html`<details class="card" ${attempts.length ? '' : html`open`}><summary>Share this board</summary>${shareBox(board.code)}</details>
         <p class="row"><button type="button" class="plain" data-board="toggle" data-key="toggle">${board.is_open ? 'Close to new readings' : 'Open again'}</button>
         ${attempts.length ? html`<button type="button" class="plain" data-board="clear" data-key="clear">Remove all attempts</button>` : ''}
@@ -222,11 +280,12 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
   const act = async (work: () => Promise<void>) => {
     try { await work(); await refresh(); } catch (e) { if (live()) alert((e as Error).message); }
   };
-  try { await refresh(); } catch (e) { return live() && page(root, html`<h1>The class did not open</h1>${problem((e as Error).message)}<p><a href="#/teach">Your boards</a></p>`); }
+  try { await refresh(); } catch (e) { return live() && page(root, html`<h1>The class did not open</h1>${problem((e as Error).message)}<p><a href="#/teach">My boards</a></p>`); }
 
   root.onclick = async (e) => {
     const el = (e.target as Element).closest<HTMLElement>('[data-copy], [data-board]');
     if (el?.dataset.copy) return copy(el);
+    if (el?.dataset.board === 'project') return root.querySelector<HTMLDialogElement>('.projector')?.showModal();
     if (el?.dataset.board === 'toggle') return act(() => api.setOpen(id, stage?.dataset.open !== 'true'));
     if (el?.dataset.board === 'clear' && confirm('Remove every student attempt on this board? This cannot be undone.')) return act(() => api.removeAttempts(id));
     if (el?.dataset.board === 'delete' && confirm('Delete this board and every student attempt on it? This cannot be undone.')) {

@@ -27,6 +27,8 @@ const frontPage: Plugin = {
 
 export default defineConfig({
   plugins: [contentPolicy, frontPage],
+  // The content policy blocks data: addresses for fonts, so every file stays a file.
+  build: { assetsInlineLimit: 0 },
   define: {
     'import.meta.env.AMPLIFY_BACKEND_URL': JSON.stringify(url),
     'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': JSON.stringify(key),

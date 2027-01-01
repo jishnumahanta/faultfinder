@@ -29,7 +29,7 @@ export function results(root: HTMLElement) {
     // Readings that could not rule anything out, across the class.
     const moves = attempts.flatMap((a) => follow(circuit.id, readingsOf(a), board.lit));
     const idle = moves.filter((m) => m.before === m.after && m.before > 1).length;
-    return html`<dl class="facts">
+    return html`<p class="verdict right summary">${done.length} of ${attempts.length} solved.${top ? ` Most common wrong answer: ${answerText(top[0])}.` : ''}</p><dl class="facts">
       <div><dt>Solved</dt><dd>${done.length} of ${attempts.length}</dd></div>
       <div><dt>Typical readings to solve</dt><dd>${done.length ? middle(done.map((a) => readingsOf(a).length)) : '-'} <small>following the hints: ${best}</small></dd></div>
       <div><dt>Most common wrong answer</dt><dd>${top ? html`${answerText(top[0])} <small>${count(top[1], 'time')}</small>` : 'none'}</dd></div>

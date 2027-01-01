@@ -23,6 +23,8 @@ export interface Job {
   debrief(log: Taken[], answer: Answer): Markup;
   /** Practice only: a teacher's board gives no hints. */
   hints: boolean;
+  /** Told when the student asks for the best next reading. */
+  onHint?(): void;
   above?: Markup;
 }
 
@@ -48,7 +50,7 @@ export function bench(root: HTMLElement, job: Job) {
   const log: Taken[] = [...(job.log ?? [])];
   const s = {
     mode: 'dcv' as Mode, probe: 'red' as 'red' | 'black', red: null as string | null, black: 'gnd' as string | null,
-    part: '', kind: '', verdict: null as 'right' | 'wrong' | null, error: '', busy: false, checking: false, hint: false, fits: false,
+    part: '', kind: '', verdict: null as 'right' | 'wrong' | null, error: '', busy: false, checking: false, hint: false, best: false, fits: false,
   };
   const traces = job.traces ?? {};
   const hasSignal = circuit.board.some((p) => p.type === 'signal');
@@ -96,13 +98,13 @@ export function bench(root: HTMLElement, job: Job) {
 
   function hint(): Markup | '' {
     if (!job.hints || s.verdict === 'right') return '';
-    if (!s.hint) return html`<button type="button" class="plain" data-do="hint" data-key="hint">Show the suspects and a hint</button>`;
+    if (!s.hint) return html`<button type="button" class="plain" data-do="hint" data-key="hint">Need help? Show the suspects</button>`;
     const left = rows(), names = answersIn(circuit.id, left), all = answersIn(circuit.id, visible(circuit.id, job.lit));
     const best = bestProbe(circuit.id, left);
     return html`<section class="suspects">
       <h2>${count(names.length, 'suspect')} left</h2>
       <ul>${all.map((n) => html`<li class="${names.includes(n) ? '' : 'gone'}">${answerText(n)}${names.includes(n) ? '' : html`<span class="sr"> (ruled out)</span>`}</li>`)}</ul>
-      <p>${best ? html`Best next reading: <b>${probeText(circuit, best.probe)}</b>.` : names.length > 1 ? 'No reading can separate these, so any of them is accepted.' : 'Only one fault fits your readings.'}</p>
+      ${best ? (s.best ? html`<p>Best next reading: <b>${probeText(circuit, best.probe)}</b>.</p>` : html`<p><button type="button" class="plain" data-do="best" data-key="best">Show the best next reading</button></p>`) : html`<p>${names.length > 1 ? 'No reading can separate these, so any of them is accepted.' : 'Only one fault fits your readings.'}</p>`}
       <button type="button" class="plain" data-do="hint" data-key="hint">Hide this</button>
     </section>`;
   }
@@ -154,6 +156,7 @@ export function bench(root: HTMLElement, job: Job) {
     if (!el) return;
     const { point, mode, probe } = el.dataset;
     if (el.dataset.do === 'hint') s.hint = !s.hint;
+    if (el.dataset.do === 'best') { s.best = true; job.onHint?.(); }
     if (point) s[s.probe] = point;
     if (mode) s.mode = mode as Mode;
     if (probe) s.probe = probe as 'red' | 'black';

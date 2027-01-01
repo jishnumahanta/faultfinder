@@ -16,7 +16,7 @@ Fault Finder is a browser game for learning to find faults in electronic circuit
 
 Electronics courses teach how circuits work. They seldom teach what to do when one stops working, because that needs a lab, a pile of broken boards and a teacher who can stand behind each student. Fault Finder needs a phone.
 
-- **Students** probe a simulated board with a multimeter (DC and AC volts, resistance, diode test, continuity) and an oscilloscope, then name the broken part. There are 40 practice boards on 17 circuits, from two lamps to an amplifier stage, and a guided board that teaches the method one tap at a time. Practice needs no account.
+- **Students** probe a simulated board with a multimeter (DC and AC volts, resistance, diode test, continuity) and an oscilloscope, then name the broken part. Eight short lessons go from the first reading to faults that look alike, then 40 practice boards on 17 circuits earn stars and ranks. A lab lets them break any part and watch the voltages move. No account is needed.
 - **Teachers** plant a fault, share a link or QR code, and replay every probe each student made. They see which readings narrowed the fault down and which told the student nothing.
 
 ## What is different about it
