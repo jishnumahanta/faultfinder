@@ -172,10 +172,13 @@ export async function teach(root: HTMLElement, live: () => boolean) {
   };
 }
 
-/** One board's class. Looks for new probes every 15 seconds while the page is on screen. */
+/** With no new probes and no one at the page for this long, it stops asking. A forgotten tab would use up the free plan's database time. */
+const IDLE = 10 * 60_000;
+
+/** One board's class. Looks for new probes every 15 seconds while the page is on screen and in use. */
 export async function watch(root: HTMLElement, id: string, live: () => boolean) {
   page(root, html`<p class="note">Opening the class.</p>`);
-  let stage: HTMLElement | null = null, screen: ReturnType<typeof results> | null = null, last = '';
+  let stage: HTMLElement | null = null, screen: ReturnType<typeof results> | null = null, last = '', active = Date.now();
   const refresh = async (): Promise<void> => {
     const board = await api.oneBoard(id), circuit = CIRCUITS.find((c) => c.id === board?.circuit_id);
     if (!live()) return;
@@ -190,6 +193,7 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
     const now = JSON.stringify([board, attempts]);
     if (now === last) return;
     last = now;
+    active = Date.now();
     screen!.show({
       board, circuit, attempts,
       above: html`<p class="who"><a href="#/teach">Your boards</a></p>`,
@@ -215,8 +219,24 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
       try { await api.removeBoard(id); location.hash = '#/teach'; } catch (err) { alert((err as Error).message); }
     }
   };
+  const look = () => refresh().catch(() => { /* The next round tries again. */ });
+  const paused = () => stage?.querySelector('[data-paused]');
+  const wake = () => {
+    active = Date.now();
+    if (!paused()) return;
+    paused()!.remove();
+    void look();
+  };
   const timer = setInterval(() => {
-    if (!live()) { clearInterval(timer); screen?.stop(); return; }
-    if (!document.hidden) refresh().catch(() => { /* The next round tries again. */ });
+    if (!live()) {
+      clearInterval(timer);
+      for (const type of ['pointerdown', 'keydown']) removeEventListener(type, wake);
+      screen?.stop();
+      return;
+    }
+    if (document.hidden || paused()) return;
+    if (Date.now() - active < IDLE) return void look();
+    stage?.insertAdjacentHTML('afterbegin', '<p class="note" role="status" data-paused>Updates are paused, because nothing has happened for 10 minutes. Click anywhere or press a key to go on.</p>');
   }, 15_000);
+  for (const type of ['pointerdown', 'keydown']) addEventListener(type, wake);
 }

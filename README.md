@@ -6,6 +6,12 @@ Fault Finder is a browser game for learning to find faults in electronic circuit
 
 **Live:** https://faultfinder.amplify.app
 
+![Probing a board: the meter reads 1.902 V at point B, and one lamp is dark](docs/images/practice.png)
+
+*A student probes a dead board. Below, a teacher replays what a student measured, and sees what each reading ruled out. The class shown is the made-up example in the app.*
+
+![The teacher's page: class results, one student's probes on the circuit, and a list of readings](docs/images/replay.png)
+
 ## Who it is for
 
 Electronics courses teach how circuits work. They seldom teach what to do when one stops working, because that needs a lab, a pile of broken boards and a teacher who can stand behind each student. Fault Finder needs a phone.
@@ -74,7 +80,7 @@ aws amplifygen3 deploy
 
 This builds the site, applies `migrations/` and prints the preview address. Add `-e production` for the live site.
 
-On Amplify's free plan an unused backend pauses after 7 days. `aws amplifygen3 backend resume` starts it again.
+On Amplify's free plan an unused backend pauses after 7 days, and backend time is limited each month. An open class page stops asking for updates after 10 quiet minutes. `aws amplifygen3 backend resume` starts it again.
 
 ## Limits
 
