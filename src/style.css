@@ -352,6 +352,7 @@ dialog.projector::backdrop { background: #061924; }
 dialog.projector .share { display: grid; justify-items: center; }
 dialog.projector .qr { width: min(60vh, 70vw); }
 dialog.projector button[data-copy] { background: var(--case); }
+dialog.projector form { margin-top: 0.9rem; }
 .state { font-weight: 700; padding: 0.5rem 0.75rem; border-radius: 10px; background: var(--ok-bg); color: var(--ink); max-width: none; }
 .state.broken { background: var(--bad-bg); }
 .card.wide table { border: 1px solid #d8e0e3; }
