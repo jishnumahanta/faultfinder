@@ -54,9 +54,18 @@ function drawPart(p: Part, at: XY[]): string {
   return `<g transform="translate(${mx} ${my}) rotate(${angle})">${path(`M${-length / 2} 0H${-half}M${half} 0H${length / 2}`)}${art}</g>${label}`;
 }
 
-export function schematic({ board, layout }: Circuit, red: string | null, black: string | null): string {
+/** A drawing to look at, with no test points to press. */
+export const drawing = (...args: Parameters<typeof schematic>) =>
+  schematic(...args).replaceAll(/ data-point="[^"]*" data-key="[^"]*" tabindex="0" role="button" aria-label="[^"]*"/g, '');
+
+export function schematic({ board, layout }: Circuit, red: string | null, black: string | null, lit: string[] = [], heat: Record<string, number> = {}): string {
   const wires = layout.wires.map((w) => path('M' + w.map((p) => p.join(' ')).join('L'))).join('');
-  const parts = board.map((p) => drawPart(p, layout.parts[p.id])).join('');
+  const glow = board.filter((p) => lit.includes(p.id)).map((p) => {
+    const [[x1, y1], [x2, y2]] = layout.parts[p.id];
+    return `<circle class="glow" cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" r="30"/>`;
+  }).join('');
+  const parts = glow + board.map((p) => drawPart(p, layout.parts[p.id])).join('');
+  const most = Math.max(1, ...Object.values(heat));
   const points = Object.entries(layout.points).map(([name, { at: [x, y], label, side = 'right' }]) => {
     const [dx, dy, anchor] = side === 'left' ? [-14, 5, 'end'] : side === 'above' ? [0, -16, 'middle'] : side === 'below' ? [0, 25, 'middle'] : [14, 5, 'start'];
     const probes = [red === name && 'red', black === name && 'black'].filter(Boolean) as string[];
@@ -66,6 +75,7 @@ export function schematic({ board, layout }: Circuit, red: string | null, black:
     }).join('');
     const where = probes.length ? `, ${probes.join(' and ')} probe here` : '';
     return `<g class="point" data-point="${name}" data-key="point-${name}" tabindex="0" role="button" aria-label="Test point ${label}${where}">
+      ${heat[name] ? `<circle class="heat" cx="${x}" cy="${y}" r="${10 + 16 * (heat[name] / most)}"/>` : ''}
       <circle class="hit" cx="${x}" cy="${y}" r="24"/><circle class="pad" cx="${x}" cy="${y}" r="6"/>${clips}
       <text class="name" x="${x + dx}" y="${y + dy}" text-anchor="${anchor}">${label}</text></g>`;
   }).join('');

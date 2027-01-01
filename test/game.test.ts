@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { breakPart } from '../engine/faults.ts';
 import { hiddenFaults } from '../engine/puzzle.ts';
+import { accepted } from '../src/analysis.ts';
 import { PUZZLES } from '../src/boards.ts';
-import { answersFor, formatValue, isCorrect, measure, testPoints } from '../src/game.ts';
+import { formatValue, measure, testPoints } from '../src/game.ts';
 
 for (const puzzle of PUZZLES) {
   const { board, layout } = puzzle.circuit;
@@ -11,8 +12,7 @@ for (const puzzle of PUZZLES) {
   test(`${puzzle.id}: the fault can be found and only it is accepted`, () => {
     const same = (f: { part: string; kind: string }) => f.part === puzzle.fault.part && f.kind === puzzle.fault.kind;
     assert.ok(!hiddenFaults(board).some(same), 'the planted fault changes no reading');
-    const accepted = answersFor(board).filter((a) => isCorrect(board, puzzle.fault, a)).map((a) => `${a.part} ${a.kind}`);
-    assert.deepEqual(accepted, [`${puzzle.fault.part} ${puzzle.fault.kind}`]);
+    assert.deepEqual(accepted(puzzle.circuit.id, puzzle.fault), [`${puzzle.fault.part} ${puzzle.fault.kind}`]);
   });
 
   test(`${puzzle.id}: every part and test point is on the drawing`, () => {

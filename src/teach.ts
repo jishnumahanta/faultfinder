@@ -1,0 +1,222 @@
+/** The teacher's area: sign in, plant a fault, share it, open a class. */
+import qrcode from 'qrcode-generator';
+import { accepted, healthyRow, lookup, guided, rowOf, tableOf } from './analysis.ts';
+import * as api from './backend.ts';
+import { CIRCUITS } from './boards.ts';
+import { formatValue } from './game.ts';
+import { header } from './home.ts';
+import { html, put, raw, type Markup } from './html.ts';
+import { boardFor, plantable } from './plant.ts';
+import { results } from './results.ts';
+import { drawing } from './schematic.ts';
+import { answerText, count, faultText } from './words.ts';
+
+const linkTo = (code: string) => `${location.origin}${location.pathname}#/b/${code}`;
+const page = (root: HTMLElement, content: Markup) => put(root, html`${header('#/teach')}<main class="page">${content}</main>`);
+const problem = (error: string) => (error ? html`<p class="verdict wrong" role="alert">${error}</p>` : '');
+
+function shareBox(code: string): Markup {
+  const qr = qrcode(0, 'M');
+  qr.addData(linkTo(code));
+  qr.make();
+  return html`<div class="share"><div class="qr" role="img" aria-label="QR code for the board's link">${raw(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }))}</div>
+    <div><p>Code: <b class="code">${code}</b></p><p class="address">${linkTo(code)}</p>
+    <button type="button" data-copy="${linkTo(code)}" data-key="copy">Copy the link</button></div></div>`;
+}
+
+/** Copies a link and says so on the button. */
+async function copy(button: HTMLElement) {
+  const before = button.textContent;
+  try { await navigator.clipboard.writeText(button.dataset.copy!); button.textContent = 'Copied'; }
+  catch { button.textContent = 'Copy did not work. Select the link above.'; }
+  setTimeout(() => (button.textContent = before), 2500);
+}
+
+function signInPage(root: HTMLElement, done: () => void) {
+  let fresh = true, error = '', email = '', busy = false, sent = false;
+  const render = () => page(root, html`<h1>Teachers</h1>
+    <p>Plant a fault in a circuit, share it with a class, and replay how each student looked for it. Students never need an account.</p>
+    <p><a href="#/example">See an example class first</a>, with no account.</p>
+    <form class="card" data-form="sign"><h2>${fresh ? 'Create a teacher account' : 'Sign in'}</h2>
+      <label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" value="${email}">
+      <label for="password">Password</label><input id="password" name="password" type="password" required minlength="8" autocomplete="${fresh ? 'new-password' : 'current-password'}">
+      ${fresh ? html`<p class="quiet">At least 8 characters. The email is only used to sign in.</p>` : ''}
+      ${sent ? html`<p class="verdict right" role="status">If this email has an account, a link to set a new password is on its way. Use it soon, because it expires.</p>` : ''}
+      ${problem(error)}
+      <button ${busy ? html`disabled` : ''}>${fresh ? 'Create account' : 'Sign in'}</button>
+      ${fresh ? '' : html`<button type="button" class="plain" data-do="forgot" data-key="forgot">Forgot password</button>`}
+      <button type="button" class="plain" data-do="switch" data-key="switch">${fresh ? 'I already have an account' : 'I need an account'}</button></form>`);
+  render();
+  root.onclick = async (e) => {
+    const what = (e.target as Element).closest<HTMLElement>('[data-do]')?.dataset.do;
+    if (!what) return;
+    const field = root.querySelector<HTMLInputElement>('#email')!;
+    email = field.value; error = ''; sent = false;
+    if (what === 'switch') fresh = !fresh;
+    else if (!field.reportValidity()) return;
+    else try { await api.askForReset(email); sent = true; } catch (err) { error = (err as Error).message; }
+    if (root.isConnected) render();
+  };
+  root.onsubmit = async (e) => {
+    const form = e.target as HTMLFormElement;
+    if (form.dataset.form !== 'sign') return;
+    e.preventDefault();
+    const data = new FormData(form), password = String(data.get('password'));
+    email = String(data.get('email')); busy = true; error = '';
+    form.querySelector('button')!.disabled = true;
+    try { await (fresh ? api.signUp : api.signIn)(email, password); return done(); }
+    catch (err) { error = (err as Error).message; }
+    busy = false;
+    render();
+  };
+}
+
+/** Opened from the link in a password email. */
+export function resetPage(root: HTMLElement, token: string) {
+  const render = (error = '') => page(root, html`<h1>Set a new password</h1><form class="card" data-form="reset">
+    <label for="password">New password</label><input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+    <p class="quiet">At least 8 characters.</p>${problem(error)}<button>Save the password</button></form>
+    <p><a href="${location.pathname}#/teach">Back to sign in</a></p>`);
+  render();
+  root.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.resetPassword(token, String(new FormData(e.target as HTMLFormElement).get('password')));
+      // Leaves the used token out of the address.
+      location.replace(`${location.pathname}#/teach`);
+    } catch (err) { render((err as Error).message); }
+  };
+}
+
+export async function teach(root: HTMLElement, live: () => boolean) {
+  page(root, html`<p class="note">Checking your sign-in.</p>`);
+  let who, boards: Awaited<ReturnType<typeof api.myBoards>>;
+  try {
+    who = await api.teacher();
+    if (!live()) return;
+    if (!who) return signInPage(root, () => live() && teach(root, live));
+    boards = await api.myBoards();
+  } catch (e) {
+    return live() && page(root, html`<h1>Teachers</h1>${problem((e as Error).message)}<p><a href="#/example">See an example class</a>, which works without a connection to the server.</p>`);
+  }
+  if (!live()) return;
+
+  let circuit = CIRCUITS[0], faults = plantable(circuit), pick = 0, title = '', complaint = '', error = '', made: api.BoardRow | null = null;
+
+  function preview(): Markup {
+    const fault = faults[pick], row = rowOf(circuit.id, fault), same = accepted(circuit.id, fault), lamps = circuit.board.filter((p) => p.type === 'led').map((p) => p.id);
+    const signal = circuit.board.some((p) => p.type === 'signal'), lit = tableOf(circuit.id).lit[row];
+    const at = (r: number, mode: 'dcv' | 'acv', red: string) => formatValue(mode, lookup(circuit.id, r, { mode, red, black: 'gnd' }));
+    return html`<div class="sheet still">${raw(drawing(circuit, null, null, lit))}</div>
+      <p>${circuit.about}</p>
+      <div class="scroll"><table><caption>Voltages to GND, to help you write the complaint</caption>
+        <thead><tr><th scope="col">Point</th><th scope="col">Healthy</th><th scope="col">With this fault</th></tr></thead>
+        <tbody>${Object.entries(circuit.layout.points).filter(([p]) => p !== 'gnd').flatMap(([p, { label }]) => (signal ? ['dcv', 'acv'] as const : ['dcv'] as const).map((mode) =>
+          html`<tr><th scope="row">${label}${signal ? (mode === 'dcv' ? ' DC' : ' AC') : ''}</th><td>${at(healthyRow(circuit.id), mode, p)}</td><td>${at(row, mode, p)}</td></tr>`))}</tbody></table></div>
+      <p class="quiet">${lamps.length ? `Lit with this fault: ${lit.join(', ') || 'no lamp'}. ` : ''}The guided readings that prove this fault: ${guided(circuit.id, fault)}.${same.length > 1 ? ` No meter reading can separate these, so each counts as right: ${same.map(answerText).join(', ')}.` : ''}</p>`;
+  }
+
+  const render = () => page(root, html`<div class="title-row"><h1>Your boards</h1><p class="quiet">${who.email} <button type="button" class="link" data-do="out" data-key="out">Sign out</button></p></div>
+    ${made ? html`<section class="card made"><h2>${made.title} is ready</h2><p>Students open the link, write a name and start. Show the QR code on a screen, or send the link.</p>${shareBox(made.code)}
+      <p><a href="#/teach/${made.id}">Watch this board</a></p></section>` : ''}
+    ${boards.length ? html`<ul class="boards">${boards.map((b) => html`<li><a href="#/teach/${b.id}"><b>${b.title}</b><span>${faultText(b.fault)}. Code ${b.code}.</span>
+      <em>${b.attempts.length ? `${b.attempts.filter((a) => a.finished_at).length} of ${b.attempts.length} solved` : 'No students yet'}${b.is_open ? '' : ', closed'}</em></a></li>`)}</ul>` : made ? '' : html`<p>You have no boards yet. Plant your first fault below.</p>`}
+    <section><h2>Plant a fault</h2>
+      <div class="plant"><form class="card" data-form="plant">
+        <label for="circuit">Circuit</label><select id="circuit" name="circuit" data-key="circuit">${CIRCUITS.map((c) => html`<option value="${c.id}" ${c === circuit ? html`selected` : ''}>${c.name}</option>`)}</select>
+        <label for="fault">What is broken</label><select id="fault" name="fault" data-key="fault">${faults.map((f, i) => html`<option value="${i}" ${i === pick ? html`selected` : ''}>${faultText(f)}</option>`)}</select>
+        <label for="title">Title</label><input id="title" name="title" data-key="title" required maxlength="80" value="${title}" placeholder="One lamp is out">
+        <label for="complaint">What the user reports</label><textarea id="complaint" name="complaint" data-key="complaint" required maxlength="400" rows="3" placeholder="D2 lights up. D1 stays dark.">${complaint}</textarea>
+        <p class="quiet">Write the symptom, not the cause. Students read this first.</p>
+        ${problem(error)}<button data-key="plant">Make the board</button></form>
+      <div>${preview()}</div></div></section>`);
+  render();
+
+  root.onclick = async (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-copy], [data-do]');
+    if (el?.dataset.copy) return copy(el);
+    if (el?.dataset.do === 'out') {
+      try { await api.signOut(); if (live()) void teach(root, live); } catch (err) { error = (err as Error).message; render(); }
+    }
+  };
+  root.onchange = (e) => {
+    const { name, value } = e.target as HTMLSelectElement;
+    if (name === 'circuit') { circuit = CIRCUITS.find((c) => c.id === value)!; faults = plantable(circuit); pick = 0; }
+    if (name === 'fault') pick = Number(value);
+    if (name === 'circuit' || name === 'fault') render();
+  };
+  root.oninput = (e) => {
+    const { name, value } = e.target as HTMLInputElement;
+    if (name === 'title') title = value;
+    if (name === 'complaint') complaint = value;
+  };
+  root.onsubmit = async (e) => {
+    const form = e.target as HTMLFormElement;
+    if (form.dataset.form !== 'plant') return;
+    e.preventDefault();
+    form.querySelector<HTMLButtonElement>('[data-key="plant"]')!.disabled = true;
+    error = '';
+    // Read from the form, because autofill can set a box without telling the page.
+    const typed = new FormData(form);
+    title = String(typed.get('title')).trim();
+    complaint = String(typed.get('complaint')).trim();
+    try {
+      if (!title || !complaint) throw new Error('Write a title and what the user reports.');
+      made = await api.plant(boardFor(circuit, faults[pick], title, complaint));
+      boards.unshift({ ...made, attempts: [] });
+      title = complaint = '';
+    } catch (err) { error = (err as Error).message; }
+    if (!live()) return;
+    render();
+    if (!error) root.querySelector('.made')?.scrollIntoView({ block: 'start' });
+  };
+}
+
+/** One board's class. Looks for new probes every 15 seconds while the page is on screen. */
+export async function watch(root: HTMLElement, id: string, live: () => boolean) {
+  page(root, html`<p class="note">Opening the class.</p>`);
+  let stage: HTMLElement | null = null, screen: ReturnType<typeof results> | null = null, last = '';
+  const refresh = async (): Promise<void> => {
+    const board = await api.oneBoard(id), circuit = CIRCUITS.find((c) => c.id === board?.circuit_id);
+    if (!live()) return;
+    if (!board || !circuit) return page(root, html`<h1>This board is not in your account</h1><p>It may have been deleted, or you may be signed in with another email. <a href="#/teach">Your boards</a></p>`);
+    const attempts = await api.attemptsOn(id);
+    if (!live()) return;
+    if (!stage) {
+      put(root, html`${header('#/teach')}<main id="stage"></main>`);
+      stage = root.querySelector('#stage')!;
+      screen = results(stage);
+    }
+    const now = JSON.stringify([board, attempts]);
+    if (now === last) return;
+    last = now;
+    screen!.show({
+      board, circuit, attempts,
+      above: html`<p class="who"><a href="#/teach">Your boards</a></p>`,
+      tools: html`<details class="card" ${attempts.length ? '' : html`open`}><summary>Share this board</summary>${shareBox(board.code)}</details>
+        <p class="row"><button type="button" class="plain" data-board="toggle" data-key="toggle">${board.is_open ? 'Close to new readings' : 'Open again'}</button>
+        ${attempts.length ? html`<button type="button" class="plain" data-board="clear" data-key="clear">Remove all attempts</button>` : ''}
+        <button type="button" class="plain" data-board="delete" data-key="delete">Delete this board</button></p>`,
+      remove: (attempt) => void act(() => api.removeAttempt(attempt)),
+    });
+    stage.dataset.open = String(board.is_open);
+  };
+  const act = async (work: () => Promise<void>) => {
+    try { await work(); await refresh(); } catch (e) { if (live()) alert((e as Error).message); }
+  };
+  try { await refresh(); } catch (e) { return live() && page(root, html`<h1>The class did not open</h1>${problem((e as Error).message)}<p><a href="#/teach">Your boards</a></p>`); }
+
+  root.onclick = async (e) => {
+    const el = (e.target as Element).closest<HTMLElement>('[data-copy], [data-board]');
+    if (el?.dataset.copy) return copy(el);
+    if (el?.dataset.board === 'toggle') return act(() => api.setOpen(id, stage?.dataset.open !== 'true'));
+    if (el?.dataset.board === 'clear' && confirm('Remove every student attempt on this board? This cannot be undone.')) return act(() => api.removeAttempts(id));
+    if (el?.dataset.board === 'delete' && confirm('Delete this board and every student attempt on it? This cannot be undone.')) {
+      try { await api.removeBoard(id); location.hash = '#/teach'; } catch (err) { alert((err as Error).message); }
+    }
+  };
+  const timer = setInterval(() => {
+    if (!live()) { clearInterval(timer); screen?.stop(); return; }
+    if (!document.hidden) refresh().catch(() => { /* The next round tries again. */ });
+  }, 15_000);
+}

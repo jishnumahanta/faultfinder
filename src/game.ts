@@ -1,8 +1,8 @@
-/** Taking measurements and judging the player's answer. No DOM here, so a server can run it later. */
+/** The meter's settings, and how readings and answers are written. */
 import { pointsOf, type Board, type Part } from '../engine/circuit.ts';
-import { breakPart, type Fault } from '../engine/faults.ts';
+import type { Fault } from '../engine/faults.ts';
 import { acVolts, beeps, dcVolts, diodeTest, ohms } from '../engine/instruments.ts';
-import { differs, faultsFor, readings } from '../engine/puzzle.ts';
+import { faultsFor } from '../engine/puzzle.ts';
 
 export const MODES = [
   { id: 'dcv', label: 'DC volts', powered: true },
@@ -45,15 +45,6 @@ export function partsOf(board: Board): Part[] {
 export function answersFor(board: Board): Answer[] {
   const seen = new Set<string>();
   return faultsFor(board).filter((f) => !seen.has(`${f.part} ${f.kind}`) && seen.add(`${f.part} ${f.kind}`));
-}
-
-/** Right if the named part and kind could produce exactly what the player can measure. */
-export function isCorrect(board: Board, planted: Fault, answer: Answer): boolean {
-  if (answer.part === planted.part && answer.kind === planted.kind) return true;
-  const target = readings(breakPart(board, planted), board);
-  return faultsFor(board)
-    .filter((f) => f.part === answer.part && f.kind === answer.kind)
-    .some((f) => readings(breakPart(board, f), board).every((v, i) => !differs(v, target[i])));
 }
 
 export const testPoints = (board: Board) => [...new Set(board.flatMap(pointsOf))];

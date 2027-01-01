@@ -3,13 +3,20 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:backend": "node scripts/check-backend.mjs",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc",
+    "tables": "node scripts/build-tables.ts",
     "dev": "vite",
     "build": "vite build"
   },
   "devDependencies": {
     "typescript": "7.1.2",
     "vite": "^8.4.6"
-  }
+  },
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0",
+    "qrcode-generator": "^2.0.4"
+  },
+  "license": "MIT"
 }

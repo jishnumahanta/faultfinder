@@ -7,3 +7,5 @@ dist/
 # Session notes, kept on this Mac only
 HANDOFF.md
 CLAUDE.md
+
+/amplify.local.json

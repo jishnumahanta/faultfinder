@@ -30,15 +30,14 @@ function samples(board: Board, red: string, black: string): number[] {
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 
-export function dcVolts(board: Board, red: string, black = 'gnd'): number {
-  return mean(samples(board, red, black));
+/** Average, and true RMS of the changing part only, like the DC and AC ranges of a meter. */
+export function volts(board: Board, red: string, black = 'gnd'): { dc: number; ac: number } {
+  const v = samples(board, red, black), dc = mean(v);
+  return { dc, ac: Math.sqrt(mean(v.map((x) => (x - dc) ** 2))) };
 }
 
-/** True RMS of the changing part only, like the AC range of a meter. */
-export function acVolts(board: Board, red: string, black = 'gnd'): number {
-  const v = samples(board, red, black), middle = mean(v);
-  return Math.sqrt(mean(v.map((x) => (x - middle) ** 2)));
-}
+export const dcVolts = (board: Board, red: string, black = 'gnd') => volts(board, red, black).dc;
+export const acVolts = (board: Board, red: string, black = 'gnd') => volts(board, red, black).ac;
 
 /** Power off: sources are lifted out, then the meter applies its own small voltage. */
 function probe(board: Board, red: string, black: string, volts: number, series: number) {
