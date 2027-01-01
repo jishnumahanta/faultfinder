@@ -350,7 +350,7 @@ button.target { outline: 4px solid var(--red); outline-offset: 1px; }
 dialog.projector { border: 0; border-radius: 18px; padding: 2rem; background: var(--sheet); color: var(--ink); max-width: min(92vw, 40rem); text-align: center; }
 dialog.projector::backdrop { background: #061924; }
 dialog.projector .share { display: grid; justify-items: center; }
-dialog.projector .qr { width: min(60vh, 70vw); }
+dialog.projector .qr { width: min(52vh, 70vw); }
 dialog.projector button[data-copy] { background: var(--case); }
 dialog.projector form { margin-top: 0.9rem; }
 .state { font-weight: 700; padding: 0.5rem 0.75rem; border-radius: 10px; background: var(--ok-bg); color: var(--ink); max-width: none; }
