@@ -4,6 +4,8 @@ A circuit is dead. Put a meter on it, read the voltages and name the part that f
 
 Fault Finder is a browser game for learning to find faults in electronic circuits, and a tool for teachers who want to see how their students look for one. It runs on AWS Amplify.
 
+**Live:** https://faultfinder.amplify.app
+
 ## Who it is for
 
 Electronics courses teach how circuits work. They seldom teach what to do when one stops working, because that needs a lab, a pile of broken boards and a teacher who can stand behind each student. Fault Finder needs a phone.
