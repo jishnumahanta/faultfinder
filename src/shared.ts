@@ -14,7 +14,7 @@ export async function shared(root: HTMLElement, code: string, live: () => boolea
   const key = `attempt-${code}`;
   const page = (content: Markup) => put(root, html`${header('')}<main class="page" id="stage">${content}</main>`);
   const sorry = (title: string, text: string) => page(html`<h1>${title}</h1><p>${text}</p><p class="row"><a class="button" href="#/practice">Practice boards</a> <a class="button plain" href="#/">Home</a></p>`);
-  page(html`<p class="note">Opening the board.</p>`);
+  page(html`<h1>Opening the board</h1>`);
 
   let board;
   try { board = await openBoard(code); } catch (e) { return live() && sorry('This board did not open', (e as Error).message); }

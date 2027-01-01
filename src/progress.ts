@@ -5,8 +5,9 @@ import { recall, remember } from './store.ts';
 export interface Mark { stars: number; hint: boolean; wrong: number }
 /** Par is the number of readings a careful search needs. */
 export function starsFor(readings: number, par: number, hint: boolean, wrong: number): number {
-  // A lucky guess is not a finding: three stars need the readings a careful search needs.
-  if (!hint && !wrong && readings <= par + 1 && (readings > 0 || !par)) return 3;
+  // A lucky guess is not a finding.
+  if (!readings && par) return 1;
+  if (!hint && !wrong && readings <= par + 1) return 3;
   return wrong <= 1 && readings <= par + 4 ? 2 : 1;
 }
 

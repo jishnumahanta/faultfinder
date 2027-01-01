@@ -8,6 +8,7 @@ import { formatValue } from './game.ts';
 import { header } from './home.ts';
 import { html, put, raw, type Markup } from './html.ts';
 import { boardFor, plantable } from './plant.ts';
+import { subnav } from './subnav.ts';
 import { recall, remember } from './store.ts';
 import { results } from './results.ts';
 import { choices, kindLabel, partChoices } from './pick.ts';
@@ -17,9 +18,6 @@ import { answerText, count, faultText, fill } from './words.ts';
 const linkTo = (code: string) => `${location.origin}${location.pathname}#/b/${code}`;
 const page = (root: HTMLElement, content: Markup) => put(root, html`${header('#/teach')}<main class="page">${content}</main>`);
 export type Tab = 'boards' | 'new' | 'help';
-const subnav = (at: Tab | 'class') => html`<nav class="subnav" aria-label="Teacher pages">${[['#/teach', 'My boards', 'boards'], ['#/teach/new', 'New board', 'new'], ['#/example', 'Example class', 'example'], ['#/teach/help', 'Help', 'help']].map(([to, name, id]) =>
-  html`<a href="${to}" ${id === at ? html`aria-current="page"` : ''}>${name}</a>`)}</nav>`;
-
 const help = (): Markup => html`<h1>Help for teachers</h1>
   <ul class="tiles">
     <li><h2>Make a board</h2><p>Pick a circuit, break one part and write what a user would report. Or start from a ready-made board and change it.</p></li>
@@ -29,7 +27,7 @@ const help = (): Markup => html`<h1>Help for teachers</h1>
     <li><h2>Readings to solve</h2><p>The middle number of readings among students who solved it, next to what a careful search needs.</p></li>
     <li><h2>Readings that ruled out nothing</h2><p>Probes that could not narrow the suspects. A high share is a good topic for discussion.</p></li>
     <li><h2>Where the class looked</h2><p>A bigger circle means more readings at that point. Choose a student to replay their search step by step.</p></li>
-    <li><h2>Privacy and limits</h2><p>Only the name a student types is kept. Delete an attempt or a board at any time. 50 boards and 200 students a board.</p></li>
+    <li><h2>Privacy and limits</h2><p>We keep the name a student types, their readings, answers and times. Delete an attempt or a board at any time. 50 boards and 200 students a board.</p></li>
   </ul>
   <p class="row"><a class="button" href="#/teach/new">Make a board</a></p>`;
 const problem = (error: string) => (error ? html`<p class="verdict wrong" role="alert">${error}</p>` : '');
@@ -176,7 +174,7 @@ export async function teach(root: HTMLElement, live: () => boolean, tab: Tab = '
       <h2><span class="n">3</span> Write the complaint</h2>
       <label for="title">Title</label><input id="title" name="title" data-key="title" required maxlength="80" value="${title}" placeholder="One lamp is out">
       <label for="complaint">What the user reports</label><textarea id="complaint" name="complaint" data-key="complaint" required maxlength="400" rows="3" placeholder="D2 lights up. D1 stays dark.">${complaint}</textarea>
-      <p class="quiet">Write the symptom, not the cause. Students read this first. The table beside shows what changed.</p>
+      <p class="quiet">Write the symptom, not the cause. Students read this first. The voltage table shows what changed.</p>
       <h2><span class="n">4</span> Make and share</h2>
       ${problem(error)}<button data-key="plant">Make the board</button></form>
       <div>${preview()}</div></div>`;
@@ -256,7 +254,7 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
     const attempts = await api.attemptsOn(id);
     if (!live()) return;
     if (!stage) {
-      put(root, html`${header('#/teach')}<main id="stage"></main>`);
+      put(root, html`${header('#/teach')}<main id="stage"></main><dialog class="projector" aria-label="QR code for students">${shareBox(board.code)}<form method="dialog"><button>Close</button></form></dialog>`);
       stage = root.querySelector('#stage')!;
       screen = results(stage);
     }
@@ -267,8 +265,7 @@ export async function watch(root: HTMLElement, id: string, live: () => boolean) 
     screen!.show({
       board, circuit, attempts,
       above: html`${subnav('class')}<p class="status ${board.is_open ? 'open' : ''}">${board.is_open ? 'Open to students' : 'Closed'} · Code <b class="code">${board.code}</b></p>
-        <p class="row"><button type="button" class="plain" data-copy="${linkTo(board.code)}" data-key="copy-top">Copy the link</button><button type="button" class="plain" data-board="project" data-key="project">Show the QR code full screen</button></p>
-        <dialog class="projector" aria-label="QR code for students">${shareBox(board.code)}<form method="dialog"><button>Close</button></form></dialog>`,
+        <p class="row"><button type="button" class="plain" data-copy="${linkTo(board.code)}" data-key="copy-top">Copy the link</button><button type="button" class="plain" data-board="project" data-key="project">Show the QR code full screen</button></p>`,
       tools: html`<details class="card" ${attempts.length ? '' : html`open`}><summary>Share this board</summary>${shareBox(board.code)}</details>
         <p class="row"><button type="button" class="plain" data-board="toggle" data-key="toggle">${board.is_open ? 'Close to new readings' : 'Open again'}</button>
         ${attempts.length ? html`<button type="button" class="plain" data-board="clear" data-key="clear">Remove all attempts</button>` : ''}

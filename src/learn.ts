@@ -39,11 +39,13 @@ export function path(root: HTMLElement) {
 export function lessonPage(root: HTMLElement, data: Lesson) {
   const number = LESSONS.indexOf(data) + 1, following = LESSONS[number];
   put(root, html`${header('#/learn')}<main class="page"><p class="who"><a href="#/learn">All lessons</a> · Lesson ${number} of ${LESSONS.length} · ${data.level}</p>
-    <h1>${data.title}</h1><p>${data.goal}</p><div id="lesson"></div></main>`);
+    <h1>${data.title}</h1><p>${data.goal}</p><div id="lesson"></div>
+    ${data.then.length ? html`<h2>Practise this skill</h2><p>Solve ${Math.min(3, data.then.length)} of these boards for the skill stamp.</p>
+      <p class="todo">${PUZZLES.filter((p) => data.then.includes(p.id)).map((p) => html`<a href="#/board/${p.id}">${p.id in solvedBoards() ? '✓ ' : ''}${p.title}</a>`)}</p>` : ''}</main>`);
   lesson(root.querySelector('#lesson')!, data, () => {
     const boards = PUZZLES.filter((p) => data.then.includes(p.id));
     const solved = solvedBoards(), board = boards.find((p) => !(p.id in solved));
-    return html`<div class="after"><h2>Lesson complete</h2><p class="row">
+    return html`<div class="after"><h2 tabindex="-1">Lesson complete</h2><p class="row">
       ${board ? html`<a class="button" href="#/board/${board.id}">Try it alone: ${board.title}</a>` : ''}
       ${following ? html`<a class="button ${board ? 'plain' : ''}" href="#/learn/${following.id}">Next lesson: ${following.title}</a>` : html`<a class="button" href="#/practice">Practise</a>`}</p></div>`;
   });

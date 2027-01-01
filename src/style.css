@@ -344,8 +344,11 @@ button.target { outline: 4px solid var(--red); outline-offset: 1px; }
 .status::before { content: "●"; margin-right: 0.35rem; color: var(--mist); }
 .status.open::before { color: #7dffb0; }
 .summary { margin-top: 0.75rem; font-weight: 700; }
+.verdict.summary { border-left-color: var(--mist); background: var(--sheet); }
+.todo { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.todo a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; border-radius: 10px; border: 2px solid var(--mist); text-decoration: none; }
 dialog.projector { border: 0; border-radius: 18px; padding: 2rem; background: var(--sheet); color: var(--ink); max-width: min(92vw, 40rem); text-align: center; }
-dialog.projector::backdrop { background: rgb(6 25 36 / 0.9); }
+dialog.projector::backdrop { background: #061924; }
 dialog.projector .share { display: grid; justify-items: center; }
 dialog.projector .qr { width: min(60vh, 70vw); }
 dialog.projector button[data-copy] { background: var(--case); }

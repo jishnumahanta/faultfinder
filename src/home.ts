@@ -5,7 +5,7 @@ import { CIRCUITS } from './circuits.ts';
 import { html, raw, type Markup } from './html.ts';
 import { schematic, thumb } from './schematic.ts';
 import { count, fill } from './words.ts';
-import { marks } from './progress.ts';
+import { lessonsDone, marks } from './progress.ts';
 
 type Solved = Record<string, number>;
 /** The groups on the practice page. */
@@ -32,7 +32,7 @@ export function home(solved: Solved): Markup {
     <section class="hero">
       <div><h1>This board is dead. Find the broken part.</h1>
       <p>Put a meter on a faulty circuit, read the voltages and work out what failed. It is practice for the part of electronics that lectures skip, with no lab, no parts and nothing to burn.</p>
-      <p class="row"><a class="button" href="#/learn">${started ? 'Continue learning' : 'Learn from zero'}</a> <a class="button plain" href="#/board/${next.id}">${started ? 'Next board' : 'Jump to a board'}</a></p>
+      <p class="row"><a class="button" href="#/learn">${started || Object.keys(lessonsDone()).length ? 'Continue learning' : 'Learn from zero'}</a> <a class="button plain" href="#/board/${next.id}">${started ? 'Next board' : 'Jump to a board'}</a></p>
       <p class="quiet"><a href="#/example">Teacher? See what you would see</a></p></div>
       <div class="try"><div class="sheet">${raw(schematic(PUZZLES[0].circuit, null, 'gnd', ['D2']))}</div>
         <p class="lcd" id="hero-meter"><span class="digits">- - -</span><span class="lcd-note">Try it: tap a yellow point to measure it.</span></p></div>

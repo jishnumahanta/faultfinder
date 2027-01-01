@@ -43,11 +43,14 @@ function play(root: HTMLElement, puzzle: Puzzle) {
       const par = guided(circuit.id, fault), stars = starsFor(log.length, par, hinted, wrong);
       solved[puzzle.id] = Math.min(solved[puzzle.id] ?? Infinity, log.length);
       record(puzzle.id, log.length, { stars, hint: hinted, wrong });
-      const next = PUZZLES.find((p, i) => i >= number && !(p.id in solved)) ?? PUZZLES.find((p) => !(p.id in solved));
+      // Stay with the lesson that teaches this board until its boards are done.
+      const taught = LESSONS.find((l) => l.then.includes(puzzle.id));
+      const next = PUZZLES.find((p) => taught?.then.includes(p.id) && !(p.id in solved))
+        ?? PUZZLES.find((p, i) => i >= number && !(p.id in solved)) ?? PUZZLES.find((p) => !(p.id in solved));
       return html`<div class="win" role="img" aria-label="${stars} of 3 stars">${[1, 2, 3].map((n) => html`<i class="${n <= stars ? 'on' : ''}">★</i>`)}</div>
         <h2>What was wrong</h2><p>${faultText(fault)}. ${fill(circuit, puzzle.debrief, fault)}</p>
         <h2>How you found it</h2><p>You took ${count(log.length, 'reading')}. ${guided(circuit.id, fault) ? `Following the hints takes ${guided(circuit.id, fault)}.` : 'On this board the lamps alone give the fault away, before any reading.'}</p>${story(circuit, log, tableOf(circuit.id).lit[row])}
-        <p class="row">${next ? html`<a class="button" href="#/board/${next.id}">Next board</a>` : html`<b>You have fixed every board.</b>`} <a class="button plain" href="#/practice">All boards</a></p>`;
+        <p class="row">${next ? html`<a class="button" href="#/board/${next.id}">Next board</a>` : html`<b>You have fixed every board.</b>`} <a class="button plain" href="#/practice">All boards</a>${taught ? html` <a class="button plain" href="#/learn/${taught.id}">Lesson: ${taught.title}</a>` : ''}</p>`;
     },
   });
 }

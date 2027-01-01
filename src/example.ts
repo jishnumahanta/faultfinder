@@ -6,6 +6,7 @@ import type { Mode } from './game.ts';
 import { header } from './home.ts';
 import { html, put } from './html.ts';
 import { results } from './results.ts';
+import { subnav } from './subnav.ts';
 
 /** "dcv out gnd" takes a reading, "= R1 open" gives an answer. */
 const RUNS: [string, string[]][] = [
@@ -32,10 +33,10 @@ export function example(root: HTMLElement) {
     const last = steps.at(-1)!;
     return { id: `example-${n}`, student, started_at: new Date(began).toISOString(), finished_at: last.correct ? last.at : null, steps };
   });
-  put(root, html`${header('#/example')}<main id="stage"></main>`);
+  put(root, html`${header('#/teach')}<main id="stage"></main>`);
   results(root.querySelector('#stage')!).show({
     circuit, attempts,
     board: { id: 'example', code: '', circuit_id: circuit.id, title, complaint, fault, accepted: right, lit: tableOf(circuit.id).lit[row], is_open: false, created_at: '' },
-    above: html`<p class="who">Example class. The students are made up, and the readings come from the simulator. <a href="#/teach">Plant your own fault</a></p>`,
+    above: html`${subnav('example')}<p class="who">Example class. The students are made up, and the readings come from the simulator. <a href="#/teach">Plant your own fault</a></p>`,
   });
 }

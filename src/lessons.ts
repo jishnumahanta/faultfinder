@@ -32,7 +32,7 @@ export const LESSONS: Lesson[] = [
         learn: '{dcv b}. Each resistor takes its share on the way down.' },
       { kind: 'probe', mode: 'dcv', red: 'a', black: 'b',
         ask: 'Move both probes: red on A and black on B. Tap A. The black probe is already on B.',
-        learn: '{dcv a b}. That is the voltage across R2 alone, which is A minus B.' },
+        learn: '{dcv a b}. That is the voltage across R2 alone: the difference between A and B. The screen rounds each reading.' },
       { kind: 'quiz', ask: 'Which resistor has the most voltage across it?', options: ['R1', 'R2', 'R3'], right: 'R2',
         why: 'R2 has the largest resistance, and the same current runs through all three, so it takes the most volts.',
         no: 'Compare the readings at V+, A and B. The biggest drop is across the biggest resistance.' },
@@ -103,11 +103,11 @@ export const LESSONS: Lesson[] = [
     then: ['low-tap', 'ground-tap', 'high-sensor', 'bridge-dead-side', 'unbalanced', 'hot-lamps'],
   },
   {
-    id: 'transistor', title: 'The 0.7 volt rule', level: 'Intermediate', goal: 'A working transistor base sits near 0.7 V. Anything else is a clue.',
+    id: 'transistor', title: 'The 0.7 volt rule', level: 'Intermediate', goal: 'A conducting transistor\'s base sits about 0.7 V above its emitter.',
     circuit: lampDriver, fault: { part: 'Q1', kind: 'open' },
     steps: [
       { kind: 'probe', mode: 'dcv', red: 'base', black: 'gnd',
-        ask: 'The lamp never lights. Tap BASE.',
+        ask: 'The lamp never lights. The emitter here is on GND, so a working base sits about 0.7 V above GND. Tap BASE.',
         learn: '{dcv base}. A working base would sit near {ok dcv base}.' },
       { kind: 'probe', mode: 'dcv', red: 'col', black: 'gnd',
         ask: 'Now the collector. Tap C.',
@@ -125,7 +125,7 @@ export const LESSONS: Lesson[] = [
     then: ['stuck-high', 'stuck-again', 'lamp-short', 'follower-dead', 'follower-high', 'dim-lamp', 'sagging-follower'],
   },
   {
-    id: 'tone', title: 'Follow a tone', level: 'Intermediate', goal: 'AC volts and the scope follow a signal through a board.',
+    id: 'tone', title: 'Follow a tone', level: 'Intermediate', goal: 'Use AC volts to follow a signal through a board.',
     circuit: coupling, fault: { part: 'R2', kind: 'open' },
     steps: [
       { kind: 'probe', mode: 'acv', red: 'in', black: 'gnd',
@@ -158,7 +158,7 @@ export const LESSONS: Lesson[] = [
         learn: '{dcv out}. A healthy board gives {ok dcv out}.' },
       { kind: 'probe', mode: 'acv', red: 'out', black: 'gnd',
         ask: 'Now the ripple. Choose AC volts and tap OUT.',
-        learn: '{acv out} AC of ripple. A healthy board has only {ok acv out}.' },
+        learn: '{acv out} AC of ripple. A healthy board has only {ok acv out}. C1 is open.' },
       { kind: 'quiz', ask: 'Which part stores charge and smooths the ripple?', options: ['D1', 'C1', 'R1'], right: 'C1',
         why: 'C1 fills the gaps between the peaks. Without it the output drops to zero each cycle.',
         no: 'Which part holds voltage when the diode stops passing it?' },
