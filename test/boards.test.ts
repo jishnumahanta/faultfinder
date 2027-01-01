@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pointsOf } from '../engine/circuit.ts';
-import { breakPart, type Fault } from '../engine/faults.ts';
-import { hiddenFaults } from '../engine/puzzle.ts';
-import { CIRCUITS, PUZZLES, type Circuit, type XY } from '../src/boards.ts';
-import { measure, testPoints, type Mode } from '../src/game.ts';
+import { breakPart } from '../engine/faults.ts';
+import { PUZZLES } from '../src/boards.ts';
+import { CIRCUITS, type XY } from '../src/circuits.ts';
+import { measure, MODES, testPoints, type Mode } from '../src/game.ts';
+import { FAULT, STEPS } from '../src/lesson.ts';
+import { fill } from '../src/words.ts';
 
 const unique = (ids: string[]) => assert.equal(new Set(ids).size, ids.length, ids.join());
-const sameFault = (a: Fault, b: Fault) => JSON.stringify(a) === JSON.stringify(b);
 
 test('circuits and puzzles have unique ids, and puzzles go from easy to hard', () => {
   unique(CIRCUITS.map((c) => c.id));
   unique(PUZZLES.map((p) => p.id));
   for (const c of CIRCUITS) assert.match(c.id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
-  assert.equal(CIRCUITS.length, 8);
-  assert.equal(PUZZLES.length, 12);
+  assert.equal(CIRCUITS.length, 17);
+  assert.equal(PUZZLES.length, 40);
   for (const p of PUZZLES) assert.ok(CIRCUITS.includes(p.circuit), p.id);
   for (const c of CIRCUITS) assert.ok(PUZZLES.some((p) => p.circuit === c), c.id);
   assert.deepEqual(PUZZLES.map((p) => p.level), PUZZLES.map((p) => p.level).sort());
@@ -26,16 +27,7 @@ test('player text does not give the part away and is written plainly', () => {
   for (const line of text) assert.doesNotMatch(line, /[!—]/);
 });
 
-// Whether each fault is the only answer accepted is checked in game.test.ts.
-// hiddenFaults is slow on signal boards, so it runs once per circuit.
-const hidden = new Map<Circuit, Fault[]>();
-test('every planted fault changes a reading', () => {
-  for (const p of PUZZLES) {
-    if (!hidden.has(p.circuit)) hidden.set(p.circuit, hiddenFaults(p.circuit.board));
-    assert.ok(!hidden.get(p.circuit)!.some((f) => sameFault(f, p.fault)), p.id);
-  }
-});
-
+// Whether each fault can be found, and is the only answer accepted, is checked in game.test.ts.
 const onSegment = ([x, y]: XY, [x1, y1]: XY, [x2, y2]: XY) =>
   (x2 - x1) * (y - y1) === (y2 - y1) * (x - x1) &&
   x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && y >= Math.min(y1, y2) && y <= Math.max(y1, y2);
@@ -165,8 +157,19 @@ test('the numbers in the text are what the meter shows', () => {
   }
 });
 
+test('the readings filled into a text name real points, and nothing is left unfilled', () => {
+  const texts = [...CIRCUITS.map((c) => ({ c, text: c.about, fault: undefined })), ...PUZZLES.flatMap((p) => [p.complaint, p.debrief].map((text) => ({ c: p.circuit, text, fault: p.fault }))),
+    ...STEPS.flatMap((s) => [s.ask, s.learn].map((text) => ({ c: CIRCUITS.find((c) => c.id === 'voltage-divider')!, text, fault: FAULT })))];
+  for (const { c, text, fault } of texts) {
+    for (const [, mode, red, black = 'gnd'] of text.matchAll(/\{(?:ok )?(\w+) (\w+)(?: (\w+))?\}/g)) {
+      assert.ok(MODES.some((m) => m.id === mode) && red !== black && red in c.layout.points && black in c.layout.points, text);
+    }
+    assert.doesNotMatch(fill(c, text, fault), /[{}]|NaN|undefined/);
+  }
+});
+
 test('the continuity claims beep', () => {
-  for (const [id, red, black] of [['lamp-short', 'a', 'col'], ['silent-out', 'out', 'gnd'], ['no-dc', 'in', 'out']]) {
+  for (const [id, red, black] of [['lamp-short', 'a', 'col'], ['silent-out', 'out', 'gnd'], ['no-dc', 'in', 'out'], ['ground-tap', 'a', 'gnd'], ['stage-two-again', 'out', 'gnd']]) {
     const { circuit, fault, debrief } = PUZZLES.find((p) => p.id === id)!;
     assert.match(debrief, /continuity test beeps/);
     assert.ok(measure(breakPart(circuit.board, fault), 'beep', red, black).beep, id);

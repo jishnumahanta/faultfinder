@@ -2,14 +2,15 @@
 import qrcode from 'qrcode-generator';
 import { accepted, healthyRow, lookup, guided, rowOf, tableOf } from './analysis.ts';
 import * as api from './backend.ts';
-import { CIRCUITS } from './boards.ts';
+import { CIRCUITS } from './circuits.ts';
 import { formatValue } from './game.ts';
 import { header } from './home.ts';
 import { html, put, raw, type Markup } from './html.ts';
 import { boardFor, plantable } from './plant.ts';
 import { results } from './results.ts';
-import { drawing } from './schematic.ts';
-import { answerText, count, faultText } from './words.ts';
+import { choices, kindLabel, partChoices } from './pick.ts';
+import { drawing, thumb } from './schematic.ts';
+import { answerText, count, faultText, fill } from './words.ts';
 
 const linkTo = (code: string) => `${location.origin}${location.pathname}#/b/${code}`;
 const page = (root: HTMLElement, content: Markup) => put(root, html`${header('#/teach')}<main class="page">${content}</main>`);
@@ -108,7 +109,7 @@ export async function teach(root: HTMLElement, live: () => boolean) {
     const signal = circuit.board.some((p) => p.type === 'signal'), lit = tableOf(circuit.id).lit[row];
     const at = (r: number, mode: 'dcv' | 'acv', red: string) => formatValue(mode, lookup(circuit.id, r, { mode, red, black: 'gnd' }));
     return html`<div class="sheet still">${raw(drawing(circuit, null, null, lit))}</div>
-      <p>${circuit.about}</p>
+      <p>${fill(circuit, circuit.about)}</p>
       <div class="scroll" tabindex="0" role="region" aria-label="Voltages to GND"><table><caption>Voltages to GND, to help you write the complaint</caption>
         <thead><tr><th scope="col">Point</th><th scope="col">Healthy</th><th scope="col">With this fault</th></tr></thead>
         <tbody>${Object.entries(circuit.layout.points).filter(([p]) => p !== 'gnd').flatMap(([p, { label }]) => (signal ? ['dcv', 'acv'] as const : ['dcv'] as const).map((mode) =>
@@ -123,8 +124,10 @@ export async function teach(root: HTMLElement, live: () => boolean) {
       <em>${b.attempts.length ? `${b.attempts.filter((a) => a.finished_at).length} of ${b.attempts.length} solved` : 'No students yet'}${b.is_open ? '' : ', closed'}</em></a></li>`)}</ul>` : made ? '' : html`<p>You have no boards yet. Plant your first fault below.</p>`}
     <section><h2>Plant a fault</h2>
       <div class="plant"><form class="card" data-form="plant">
-        <label for="circuit">Circuit</label><select id="circuit" name="circuit" data-key="circuit">${CIRCUITS.map((c) => html`<option value="${c.id}" ${c === circuit ? html`selected` : ''}>${c.name}</option>`)}</select>
-        <label for="fault">What is broken</label><select id="fault" name="fault" data-key="fault">${faults.map((f, i) => html`<option value="${i}" ${i === pick ? html`selected` : ''}>${faultText(f)}</option>`)}</select>
+        <details class="picker"><summary data-key="circuit">${raw(thumb(circuit))}<span><small>Circuit</small><b>${circuit.name}</b></span><i>Change</i></summary>
+          <div class="circuits">${CIRCUITS.map((c) => html`<button type="button" data-circuit="${c.id}" data-key="circuit-${c.id}" aria-pressed="${String(c === circuit)}">${raw(thumb(c))}<b>${c.name}</b><small>${count(plantable(c).length, 'fault')}</small></button>`)}</div></details>
+        ${choices('part', 'Break this part', partChoices(circuit.board, faults.map((f) => f.part)), faults[pick].part)}
+        ${choices('fault', 'How it fails', faults.flatMap((f, i) => (f.part === faults[pick].part ? [{ value: String(i), label: kindLabel(f.kind, faultText(f).slice(f.part.length + 1)) }] : [])), String(pick))}
         <label for="title">Title</label><input id="title" name="title" data-key="title" required maxlength="80" value="${title}" placeholder="One lamp is out">
         <label for="complaint">What the user reports</label><textarea id="complaint" name="complaint" data-key="complaint" required maxlength="400" rows="3" placeholder="D2 lights up. D1 stays dark.">${complaint}</textarea>
         <p class="quiet">Write the symptom, not the cause. Students read this first.</p>
@@ -135,15 +138,26 @@ export async function teach(root: HTMLElement, live: () => boolean) {
   root.onclick = async (e) => {
     const el = (e.target as Element).closest<HTMLElement>('[data-copy], [data-do]');
     if (el?.dataset.copy) return copy(el);
+    const other = (e.target as Element).closest<HTMLElement>('[data-circuit]');
+    if (other) {
+      circuit = CIRCUITS.find((c) => c.id === other.dataset.circuit)!;
+      faults = plantable(circuit);
+      pick = 0;
+      other.closest('details')!.open = false;
+      render();
+      const chosen = root.querySelector<HTMLElement>('[data-key="circuit"]')!;
+      chosen.focus({ preventScroll: true });
+      return chosen.scrollIntoView({ block: 'nearest' });
+    }
     if (el?.dataset.do === 'out') {
       try { await api.signOut(); if (live()) void teach(root, live); } catch (err) { error = (err as Error).message; render(); }
     }
   };
   root.onchange = (e) => {
-    const { name, value } = e.target as HTMLSelectElement;
-    if (name === 'circuit') { circuit = CIRCUITS.find((c) => c.id === value)!; faults = plantable(circuit); pick = 0; }
+    const { name, value } = e.target as HTMLInputElement;
+    if (name === 'part') pick = faults.findIndex((f) => f.part === value);
     if (name === 'fault') pick = Number(value);
-    if (name === 'circuit' || name === 'fault') render();
+    if (name === 'part' || name === 'fault') render();
   };
   root.oninput = (e) => {
     const { name, value } = e.target as HTMLInputElement;

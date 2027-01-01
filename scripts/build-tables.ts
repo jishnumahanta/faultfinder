@@ -1,7 +1,7 @@
 /** Writes src/tables.json. Run `npm run tables` after changing the engine or a circuit. */
 import { writeFileSync } from 'node:fs';
 import { buildTable } from '../engine/table.ts';
-import { CIRCUITS } from '../src/boards.ts';
+import { CIRCUITS } from '../src/circuits.ts';
 
 const tables = Object.fromEntries(CIRCUITS.map((c) => [c.id, buildTable(c.board)]));
 const text = Object.entries(tables).map(([id, t]) => {

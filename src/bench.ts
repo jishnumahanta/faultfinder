@@ -1,8 +1,9 @@
 /** The workbench: a circuit, a meter and an answer form. Practice and shared boards both use it. */
 import { answersIn, bestProbe, nameOf, suspects, visible, type Probe, type Taken } from './analysis.ts';
-import type { Circuit } from './boards.ts';
+import type { Circuit } from './circuits.ts';
 import { answersFor, formatValue, KIND_NAMES, MODES, partsOf, type Answer, type Mode } from './game.ts';
 import { html, put, raw, say, type Markup } from './html.ts';
+import { choices, kindLabel, partChoices } from './pick.ts';
 import { schematic } from './schematic.ts';
 import { scopeScreen } from './scope.ts';
 import { answerText, count, labelOf, probeText } from './words.ts';
@@ -26,7 +27,7 @@ export interface Job {
 }
 
 let audio: AudioContext | undefined;
-function beep() {
+export function beep() {
   try {
     audio ??= new AudioContext();
     const tone = audio.createOscillator(), volume = audio.createGain();
@@ -37,6 +38,10 @@ function beep() {
     tone.stop(audio.currentTime + 0.15);
   } catch { /* No sound on this device. The screen says "Beep" too. */ }
 }
+
+/** The dial. A phone shows the short names, so all five settings fit in one row. */
+export const modeButtons = (mode: Mode): Markup => html`<div class="modes" role="group" aria-label="Meter setting">${MODES.map((m) =>
+  html`<button type="button" data-mode="${m.id}" data-key="mode-${m.id}" aria-pressed="${String(m.id === mode)}"><span class="long">${m.label}</span><span class="short">${m.short}</span></button>`)}</div>`;
 
 export function bench(root: HTMLElement, job: Job) {
   const { circuit } = job;
@@ -103,15 +108,13 @@ export function bench(root: HTMLElement, job: Job) {
   }
 
   function answerForm(): Markup {
-    const options = (list: [string, string][], chosen: string, blank: string) =>
-      html`<option value="">${blank}</option>${list.map(([v, label]) => html`<option value="${v}" ${v === chosen ? html`selected` : ''}>${label}</option>`)}`;
-    const kinds = answersFor(circuit.board).filter((a) => a.part === s.part).map((a): [string, string] => [a.kind, KIND_NAMES[a.kind]]);
-    const solved = s.verdict === 'right', off = html`disabled`;
+    const solved = s.verdict === 'right', fixed = solved || s.checking;
+    const kinds = answersFor(circuit.board).filter((a) => a.part === s.part).map((a) => ({ value: a.kind, label: kindLabel(a.kind, KIND_NAMES[a.kind]) }));
     return html`<form class="answer">
       <h2>What is broken?</h2>
-      <select name="part" data-key="part" aria-label="Part" ${solved || s.checking ? off : ''}>${options(partsOf(circuit.board).map((p) => [p.id, p.id]), s.part, 'Choose a part')}</select>
-      <select name="kind" data-key="kind" aria-label="What is wrong with it" ${s.part && !solved && !s.checking ? '' : off}>${options(kinds, s.kind, 'What is wrong?')}</select>
-      <button data-key="check" ${s.part && s.kind && !solved && !s.busy ? '' : off}>Check my answer</button>
+      ${solved ? '' : html`${choices('part', 'Tap the part you suspect', partChoices(circuit.board, partsOf(circuit.board).map((p) => p.id)), s.part, fixed)}
+      ${s.part ? choices('kind', `What is wrong with ${s.part}?`, kinds, s.kind, fixed) : ''}
+      <button data-key="check" ${s.part && s.kind && !s.busy ? '' : html`disabled`}>Check my answer</button>`}
       <div role="status">${s.verdict === 'wrong' ? html`<p class="verdict wrong" tabindex="-1" data-key="verdict">${s.fits ? 'This fits what you have seen so far, but it is not the fault. Take a reading that tells the remaining suspects apart.' : 'Not this one. Something you have already seen rules it out. Look at your readings again.'}</p>` : ''}
         ${solved ? html`<p class="verdict right" tabindex="-1" data-key="verdict">Correct. ${answerText(`${s.part} ${s.kind}`)}. You took ${count(log.length, 'reading')}.</p>` : ''}</div>
     </form>`;
@@ -130,8 +133,7 @@ export function bench(root: HTMLElement, job: Job) {
       </section>
       <section class="meter" aria-label="Multimeter">
         ${screen()}
-        <div class="modes" role="group" aria-label="Meter setting">${MODES.map((m) =>
-          html`<button type="button" data-mode="${m.id}" data-key="mode-${m.id}" aria-pressed="${String(m.id === mode)}">${m.label}</button>`)}</div>
+        ${modeButtons(mode)}
         <div class="probes" role="group" aria-label="Probe to move">
           ${(['red', 'black'] as const).map((p) => html`<button type="button" class="${p}" data-probe="${p}" data-key="probe-${p}" aria-pressed="${String(probe === p)}">${p === 'red' ? 'Red' : 'Black'}: ${(p === 'red' ? red : black) ? labelOf(circuit, (p === 'red' ? red : black)!) : 'off'}</button>`)}
         </div>
@@ -168,7 +170,7 @@ export function bench(root: HTMLElement, job: Job) {
     }
   };
   root.onchange = (e) => {
-    const { name, value } = e.target as HTMLSelectElement;
+    const { name, value } = e.target as HTMLInputElement;
     if (name === 'part') Object.assign(s, { part: value, kind: '', verdict: null });
     if (name === 'kind') Object.assign(s, { kind: value, verdict: null });
     render();

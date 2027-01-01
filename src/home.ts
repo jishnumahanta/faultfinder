@@ -1,24 +1,31 @@
-/** The front page and the guide. Plain strings, so the build also writes the front page into index.html. */
-import { PUZZLES } from './boards.ts';
+/** The front page, the board list and the guide. Plain strings, so the build also writes the front page into index.html. */
+import { rowOf, tableOf } from './analysis.ts';
+import { PUZZLES, type Puzzle } from './boards.ts';
+import { CIRCUITS } from './circuits.ts';
 import { html, raw, type Markup } from './html.ts';
-import { drawing } from './schematic.ts';
+import { drawing, thumb } from './schematic.ts';
+import { count, fill } from './words.ts';
 
-const LEVELS = { 1: 'Start here', 2: 'Harder', 3: 'Hard' } as const;
+type Solved = Record<string, number>;
+/** The groups on the practice page. */
+const SHELVES = { 1: 'Start here', 2: 'Harder', 3: 'Hard', all: 'All' } as const;
+export type Shelf = `${keyof typeof SHELVES}`;
+const on = (shelf: Shelf) => PUZZLES.filter((p) => shelf === 'all' || String(p.level) === shelf);
+const nextOf = (solved: Solved) => PUZZLES.find((p) => !(p.id in solved)) ?? PUZZLES[0];
 
 export const header = (page: string): Markup => html`<header>
   <a class="brand" href="#/">Fault Finder</a>
-  <nav aria-label="Main">${[['#/practice', 'Practice'], ['#/guide', 'How to probe'], ['#/teach', 'Teachers']].map(([to, name]) =>
+  <nav aria-label="Main">${[['#/practice', 'Practice'], ['#/guide', 'Guide'], ['#/teach', 'Teachers']].map(([to, name]) =>
     html`<a href="${to}" ${page === to ? html`aria-current="page"` : ''}>${name}</a>`)}</nav>
 </header>`;
 
-export const boardList = (solved: Record<string, number>): Markup => html`${([1, 2, 3] as const).map((level) => html`
-  <h3>${LEVELS[level]}</h3>
-  <ul class="boards">${PUZZLES.filter((p) => p.level === level).map((p) => html`<li><a href="#/board/${p.id}">
-    <b>${PUZZLES.indexOf(p) + 1}. ${p.title}</b><span>${p.complaint}</span>
-    ${p.id in solved ? html`<em>Solved in ${solved[p.id]} ${solved[p.id] === 1 ? 'reading' : 'readings'}</em>` : ''}</a></li>`)}</ul>`)}`;
+const litOn = (p: Puzzle) => tableOf(p.circuit.id).lit[rowOf(p.circuit.id, p.fault)];
+const cards = (list: Puzzle[], solved: Solved): Markup => html`<ul class="boards pictured">${list.map((p) => html`<li><a href="#/board/${p.id}">
+  ${raw(thumb(p.circuit, litOn(p)))}<div><b>${PUZZLES.indexOf(p) + 1}. ${p.title}</b><span>${fill(p.circuit, p.complaint, p.fault)}</span>
+  <small>${p.circuit.name}</small>${p.id in solved ? html`<em>Solved in ${count(solved[p.id], 'reading')}</em>` : ''}</div></a></li>`)}</ul>`;
 
-export function home(solved: Record<string, number>): Markup {
-  const next = PUZZLES.find((p) => !(p.id in solved)) ?? PUZZLES[0], started = Object.keys(solved).length > 0;
+export function home(solved: Solved): Markup {
+  const next = nextOf(solved), started = Object.keys(solved).length > 0;
   return html`${header('#/')}
   <main class="page">
     <section class="hero">
@@ -32,7 +39,9 @@ export function home(solved: Record<string, number>): Markup {
         <div class="row"><input id="code" name="code" required maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="8 letters and numbers"><button>Open</button></div>
         <p class="quiet">No code? <a href="#/b/TRYBOARD">Try a shared board</a>. The server keeps its answer.</p></form>
     </section>
-    <section id="practice"><h2>Practice boards</h2><p>No account needed. Your progress stays in this browser.</p>${boardList(solved)}</section>
+    <section id="practice"><h2>${PUZZLES.length} practice boards, ${CIRCUITS.length} circuits</h2><p>From a dark lamp to an amplifier that distorts. No account needed.</p>
+      ${cards(PUZZLES.slice(PUZZLES.indexOf(next)).filter((p) => !(p.id in solved) || p === next).slice(0, 3), solved)}
+      <p class="row"><a class="button" href="#/practice">See all the boards</a> <a class="button plain" href="#/guide">New to this? Learn to probe</a></p></section>
     <section class="teachers"><h2>For a class</h2>
       <ol class="steps">
         <li><b>Break something.</b> Choose a circuit and the part that fails. Fault Finder checks that a meter can find it.</li>
@@ -45,25 +54,45 @@ export function home(solved: Record<string, number>): Markup {
   <footer><p>The circuits are simulated. Readings are close to what a real meter shows, but a real board has more ways to fail.</p></footer>`;
 }
 
-export const practice = (solved: Record<string, number>): Markup =>
-  html`${header('#/practice')}<main class="page"><h1>Practice boards</h1><p>${Object.keys(solved).length} of ${PUZZLES.length} solved. Your progress stays in this browser.</p>${boardList(solved)}</main>`;
+export function practice(solved: Solved, shelf: Shelf = String(nextOf(solved).level) as Shelf): Markup {
+  const fixed = (list: Puzzle[]) => list.filter((p) => p.id in solved).length, all = fixed(PUZZLES);
+  return html`${header('#/practice')}<main class="page"><h1>Practice boards</h1>
+    <p>${all} of ${PUZZLES.length} solved. Your progress stays in this browser.</p>
+    <div class="progress" aria-hidden="true"><i style="width:${(100 * all) / PUZZLES.length}%"></i></div>
+    <div class="shelves" role="group" aria-label="Difficulty">${(Object.keys(SHELVES) as Shelf[]).sort((a, b) => Number(a === 'all') - Number(b === 'all')).map((s) =>
+      html`<button type="button" data-shelf="${s}" data-key="shelf-${s}" aria-pressed="${String(s === shelf)}"><b>${SHELVES[s]}</b> <small>${fixed(on(s))} of ${on(s).length}</small></button>`)}</div>
+    ${cards(on(shelf), solved)}</main>`;
+}
 
-export const guide = (): Markup => html`${header('#/guide')}<main class="page text">
+const setting = (name: string, power: boolean, text: string) =>
+  html`<li><h3>${name}</h3><span class="tag ${power ? 'on' : ''}">Power ${power ? 'on' : 'off'}</span><p>${text}</p></li>`;
+
+export const guide = (): Markup => html`${header('#/guide')}<main class="page">
   <h1>How to probe a dead board</h1>
-  <p>Finding a fault is not guessing. Every reading should rule something out.</p>
-  <h2>1. Read the complaint</h2><p>What works, and what does not? If one lamp is lit, the supply is fine, and you can leave it alone.</p>
-  <h2>2. Know what healthy looks like</h2><p>Before you touch a point, say what it should read. A reading only means something next to the one you expected.</p>
-  <h2>3. Split the board in half</h2><p>Measure near the middle first. If that point is right, everything feeding it is working, so look after it. If it is too low, the fault is before it, or something after it is pulling it down. If it is too high, the path after it may be broken.</p>
-  <h2>4. Volts first, then power off</h2><p>Voltages show where the trouble is. Then switch off and use resistance, diode test or continuity to show which part it is.</p>
-  <h2>5. Prove it</h2><p>Ask what else could give the same readings. If anything could, take one more reading that tells them apart.</p>
-  <h2>The meter settings</h2>
-  <div class="scroll" tabindex="0" role="region" aria-label="Meter settings"><table><thead><tr><th scope="col">Setting</th><th scope="col">Power</th><th scope="col">What it tells you</th></tr></thead><tbody>
-    <tr><th scope="row">DC volts</th><td>On</td><td>The steady voltage between the probes. Start here, with black on GND.</td></tr>
-    <tr><th scope="row">AC volts</th><td>On</td><td>Only the part of the voltage that changes. Use it to follow a signal.</td></tr>
-    <tr><th scope="row">Resistance</th><td>Off</td><td>How hard it is for current to pass. OL means no path. Other parts joined to the same points also count.</td></tr>
-    <tr><th scope="row">Diode test</th><td>Off</td><td>A good diode reads about 0.5 to 0.7 V one way and OL the other. An LED reads more, often near 2 V.</td></tr>
-    <tr><th scope="row">Continuity</th><td>Off</td><td>Beeps below 30 Ω. Quick for finding a short.</td></tr></tbody></table></div>
-  <h2>What a broken part looks like</h2>
-  <ul class="plainlist"><li><b>Open:</b> no current can pass, as if the part were missing.</li><li><b>Shorted:</b> both ends are joined, so they sit at almost the same voltage.</li><li><b>Wrong value:</b> the part works, but it is ten times too large or too small.</li><li><b>Leaking:</b> a capacitor that should block a steady current lets some through.</li></ul>
-  <p><a class="button" href="#/practice">Try a board</a></p>
+  <p>The quickest way to learn is to do it once. This board has a fault. Follow the steps and find it.</p>
+  <div id="lesson"></div>
+  <section><h2>The same method works on any board</h2>
+    <ol class="steps">
+      <li><b>Read the complaint.</b> What still works? If one lamp is lit, the supply is good.</li>
+      <li><b>Say what you expect.</b> A reading only means something next to the one a healthy board gives.</li>
+      <li><b>Start in the middle.</b> If that point is right, look after it. If it is wrong, look at what feeds it and what loads it.</li>
+      <li><b>Volts first, then power off.</b> Volts show where the trouble is. Resistance, diode test and continuity show which part.</li>
+      <li><b>Prove it.</b> Could another fault give the same readings? Take one more that tells them apart.</li>
+    </ol></section>
+  <section><h2>The meter settings</h2>
+    <ul class="tiles">
+      ${setting('DC volts', true, 'The steady voltage between the probes. Start here, with black on GND.')}
+      ${setting('AC volts', true, 'Only the part of the voltage that changes. Use it to follow a tone or find a hum.')}
+      ${setting('Resistance', false, 'How hard it is for current to pass. OL means no path. Other parts joined to the same points also count.')}
+      ${setting('Diode test', false, 'A good diode reads about 0.5 to 0.7 V one way and OL the other. An LED often reads near 2 V.')}
+      ${setting('Continuity', false, 'Beeps below 30 Ω. The quick way to find a short.')}
+    </ul></section>
+  <section><h2>Four ways a part fails</h2>
+    <ul class="tiles">
+      <li><h3>Open</h3><p>No current can pass, as if the part were missing.</p></li>
+      <li><h3>Shorted</h3><p>Its ends are joined, so they sit at almost the same voltage.</p></li>
+      <li><h3>Wrong value</h3><p>It works, but it is ten times too large or too small.</p></li>
+      <li><h3>Leaking</h3><p>A capacitor that should block a steady current lets some through.</p></li>
+    </ul>
+    <p class="row"><a class="button" href="#/practice">Try a practice board</a></p></section>
 </main>`;

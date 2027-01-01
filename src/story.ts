@@ -1,6 +1,6 @@
 /** The story of a run: what each reading ruled out. Students see it after solving, teachers in the replay. */
 import { answersIn, follow, visible, type Taken } from './analysis.ts';
-import type { Circuit } from './boards.ts';
+import type { Circuit } from './circuits.ts';
 import { formatValue } from './game.ts';
 import { html, type Markup } from './html.ts';
 import { count, probeText } from './words.ts';

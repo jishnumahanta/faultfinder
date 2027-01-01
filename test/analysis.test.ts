@@ -5,7 +5,8 @@ import { breakPart, type Fault } from '../engine/faults.ts';
 import { differs } from '../engine/puzzle.ts';
 import { buildTable, keysFor, readingsRow } from '../engine/table.ts';
 import { accepted, answersIn, bestProbe, everyFault, follow, lookup, guided, probes, rowOf, suspects, tableOf, type Taken } from '../src/analysis.ts';
-import { CIRCUITS, PUZZLES } from '../src/boards.ts';
+import { PUZZLES } from '../src/boards.ts';
+import { CIRCUITS } from '../src/circuits.ts';
 import { measure, MODES } from '../src/game.ts';
 import { allReadings, boardFor, plantable } from '../src/plant.ts';
 
@@ -33,7 +34,8 @@ for (const c of CIRCUITS) {
         assert.ok(rows.includes(row), 'the planted fault is never ruled out');
         assert.ok(++n < 10);
       }
-      assert.ok(guided(c.id, fault) <= n, 'seeing the lamps never makes the search longer');
+      // Each step is the best single one, which is not always the start of the shortest route.
+      assert.ok(guided(c.id, fault) <= n + 1, 'seeing the lamps costs one reading at most');
     }
   });
 }

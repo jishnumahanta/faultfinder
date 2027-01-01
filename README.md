@@ -16,7 +16,7 @@ Fault Finder is a browser game for learning to find faults in electronic circuit
 
 Electronics courses teach how circuits work. They seldom teach what to do when one stops working, because that needs a lab, a pile of broken boards and a teacher who can stand behind each student. Fault Finder needs a phone.
 
-- **Students** probe a simulated board with a multimeter (DC and AC volts, resistance, diode test, continuity) and an oscilloscope, then name the broken part. Practice needs no account.
+- **Students** probe a simulated board with a multimeter (DC and AC volts, resistance, diode test, continuity) and an oscilloscope, then name the broken part. There are 40 practice boards on 17 circuits, from two lamps to an amplifier stage, and a guided board that teaches the method one tap at a time. Practice needs no account.
 - **Teachers** plant a fault, share a link or QR code, and replay every probe each student made. They see which readings narrowed the fault down and which told the student nothing.
 
 ## What is different about it
@@ -33,6 +33,7 @@ Electronics courses teach how circuits work. They seldom teach what to do when o
 |---|---|
 | Circuit solver: modified nodal analysis, Newton iteration for diodes and transistors, backward Euler for capacitors | `engine/` |
 | Every reading for every fault, worked out ahead of time | `engine/table.ts`, `src/tables.json` |
+| The circuits, and the practice boards made from them | `src/circuits.ts`, `src/boards.ts` |
 | Suspects, best next probe, length of a careful search | `src/analysis.ts` |
 | Workbench, teacher pages and replay, in TypeScript with no framework | `src/` |
 | Tables, row level security and the four functions students can call | `migrations/` |
@@ -69,7 +70,7 @@ npm run test:backend
 
 `npm test` checks the solver against hand-calculated circuits and checks that every board can be solved. `npm run test:backend` needs the local backend running. It signs up two test users on your machine, checks what teachers and students can and cannot reach, and deletes them.
 
-After changing a circuit or the solver, run `npm run tables`.
+After changing a circuit or the solver, run `npm run tables`. Texts about a board can hold a reading such as `{dcv a}`, which is filled in from those tables, so the numbers cannot drift from what the meter shows.
 
 ## Deploy it
 

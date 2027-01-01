@@ -1,7 +1,7 @@
 /** The oscilloscope: two periods of the signal at one point against ground. */
 import type { Board } from '../engine/circuit.ts';
 import { scope } from '../engine/instruments.ts';
-import type { Circuit } from './boards.ts';
+import type { Circuit } from './circuits.ts';
 import { html, type Markup } from './html.ts';
 
 const SAMPLES = 120;

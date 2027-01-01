@@ -37,7 +37,17 @@ export function solve(board: Board, t = 0, step?: Step): Solution {
   let x = new Array<number>(size).fill(0);
   if (step) names.forEach((n, i) => (x[i] = step.previous.volts.get(n) ?? 0));
 
-  for (let iteration = 0; iteration < 200; iteration++) {
+  // Now and then Newton bounces between two states. It then starts again with leaky points, which are easy to solve,
+  // and takes half steps while the leak is brought back down to its real size.
+  const stages = [LEAK, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9, LEAK];
+  let stage = 0;
+  for (let iteration = 0; stage < stages.length; iteration++) {
+    if (iteration === (stage ? 2000 : 200)) {
+      if (stage) break;
+      stage = 1; iteration = 0;
+      x.fill(0);
+      junctions.clear();
+    }
     const A = Array.from({ length: size }, () => new Array<number>(size).fill(0));
     const b = new Array<number>(size).fill(0);
     let limited = false;
@@ -66,7 +76,7 @@ export function solve(board: Board, t = 0, step?: Step): Solution {
       return { v, i: is * (e - 1), g: (is * e) / (n * VT) };
     };
 
-    for (let i = 0; i < names.length; i++) A[i][i] += LEAK;
+    for (let i = 0; i < names.length; i++) A[i][i] += stages[stage];
 
     for (const p of board) {
       if (p.type === 'resistor') resistor(at(p.a), at(p.b), Math.max(p.ohms, 1e-3));
@@ -110,8 +120,9 @@ export function solve(board: Board, t = 0, step?: Step): Solution {
 
     const next = solveLinear(A, b);
     const moved = next.reduce((max, v, i) => Math.max(max, Math.abs(v - x[i])), 0);
-    x = next;
+    x = stage ? x.map((v, i) => (v + next[i]) / 2) : next;
     if (!limited && moved < 1e-7) {
+      if (stage && stage < stages.length - 1) { stage++; iteration = 0; continue; }
       return {
         volts: new Map([['gnd', 0], ...names.map((n, i) => [n, x[i]] as [string, number])]),
         amps: new Map(sources.map((p, s) => [p.id, x[names.length + s]])),

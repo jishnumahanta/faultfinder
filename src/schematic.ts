@@ -1,6 +1,6 @@
 /** Draws a board as SVG, with a test point at every node. */
 import type { Part } from '../engine/circuit.ts';
-import type { Circuit, XY } from './boards.ts';
+import type { Circuit, XY } from './circuits.ts';
 
 const si = (v: number, unit: string) =>
   v >= 1e6 ? `${v / 1e6} M${unit}` : v >= 1e3 ? `${v / 1e3} k${unit}` : v >= 1 ? `${v} ${unit}` : v >= 1e-6 ? `${+(v * 1e6).toFixed(3)} µ${unit}` : `${Math.round(v * 1e9)} n${unit}`;
@@ -10,7 +10,7 @@ function valueOf(p: Part): string {
     case 'resistor': return si(p.ohms, 'Ω');
     case 'capacitor': return si(p.farads, 'F');
     case 'supply': return `${p.volts} V`;
-    case 'signal': return `${p.wave.volts} V peak, ${si(p.wave.hz, 'Hz')}`;
+    case 'signal': return `${p.wave.volts} V peak`;
     case 'led': return 'LED';
     default: return '';
   }
@@ -49,10 +49,22 @@ function drawPart(p: Part, at: XY[]): string {
   // LED arrows stick out to the side, so their labels sit further away.
   const lx = mx + (p.type === 'led' ? 34 : 22);
   const label = vertical
-    ? `<text class="part" x="${lx}" y="${my - 3}">${p.id}</text><text class="value" x="${lx}" y="${my + 13}">${valueOf(p)}</text>`
+    ? `<text class="part" x="${lx}" y="${my - 3}">${p.id}</text><text class="value" x="${lx}" y="${my + 13}">${valueOf(p)}</text>${p.type === 'signal' ? `<text class="value" x="${lx}" y="${my + 29}">${si(p.wave.hz, 'Hz')}</text>` : ''}`
     : `<text class="part middle" x="${mx}" y="${my - 20}">${p.id} <tspan class="value">${valueOf(p)}</tspan></text>`;
   return `<g transform="translate(${mx} ${my}) rotate(${angle})">${path(`M${-length / 2} 0H${-half}M${half} 0H${length / 2}`)}${art}</g>${label}`;
 }
+
+/** A part's symbol on its own, for a button. */
+export function icon(p: Part): string {
+  const art = p.type === 'npn'
+    ? path('M-22 0H-6M-6 -13V13M-6 -6L10 -15V-22M-6 6L10 15V22M10 15l-9 -1.5m9 1.5l-5 -7')
+    : path(`M-30 0H${-symbol(p).half}M${symbol(p).half} 0H30`) + symbol(p).art;
+  return `<svg class="icon" viewBox="-32 -24 64 48" aria-hidden="true">${art}</svg>`;
+}
+
+/** A small picture of a whole circuit. It says nothing to a screen reader, so put words next to it. */
+export const thumb = (circuit: Circuit, lit: string[] = []) =>
+  drawing(circuit, null, null, lit).replace('role="group" aria-label="Circuit diagram"', 'class="thumb" aria-hidden="true"').replace('0 0 360 320', '20 20 310 280');
 
 /** A drawing to look at, with no test points to press. */
 export const drawing = (...args: Parameters<typeof schematic>) =>

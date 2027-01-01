@@ -5,11 +5,11 @@ import { acVolts, beeps, dcVolts, diodeTest, ohms } from '../engine/instruments.
 import { faultsFor } from '../engine/puzzle.ts';
 
 export const MODES = [
-  { id: 'dcv', label: 'DC volts', powered: true },
-  { id: 'acv', label: 'AC volts', powered: true },
-  { id: 'ohm', label: 'Resistance', powered: false },
-  { id: 'diode', label: 'Diode test', powered: false },
-  { id: 'beep', label: 'Continuity', powered: false },
+  { id: 'dcv', label: 'DC volts', short: 'DC V', powered: true },
+  { id: 'acv', label: 'AC volts', short: 'AC V', powered: true },
+  { id: 'ohm', label: 'Resistance', short: 'Ohms', powered: false },
+  { id: 'diode', label: 'Diode test', short: 'Diode', powered: false },
+  { id: 'beep', label: 'Continuity', short: 'Beep', powered: false },
 ] as const;
 
 export type Mode = (typeof MODES)[number]['id'];

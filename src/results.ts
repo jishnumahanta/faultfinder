@@ -1,7 +1,7 @@
 /** What a teacher sees: the class at a glance, and a replay of each student's probes. */
 import { follow, guided, type Taken } from './analysis.ts';
 import type { Attempt, BoardRow } from './backend.ts';
-import type { Circuit } from './boards.ts';
+import type { Circuit } from './circuits.ts';
 import { formatValue, MODES, type Mode } from './game.ts';
 import { html, put, raw, type Markup } from './html.ts';
 import { drawing } from './schematic.ts';

@@ -1,17 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { breakPart } from '../engine/faults.ts';
+import { breakPart, type Fault } from '../engine/faults.ts';
 import { hiddenFaults } from '../engine/puzzle.ts';
 import { accepted } from '../src/analysis.ts';
 import { PUZZLES } from '../src/boards.ts';
 import { formatValue, measure, testPoints } from '../src/game.ts';
 
+// Slow on signal boards, so it runs once per circuit.
+const hidden = new Map<string, Fault[]>();
+
 for (const puzzle of PUZZLES) {
   const { board, layout } = puzzle.circuit;
 
   test(`${puzzle.id}: the fault can be found and only it is accepted`, () => {
-    const same = (f: { part: string; kind: string }) => f.part === puzzle.fault.part && f.kind === puzzle.fault.kind;
-    assert.ok(!hiddenFaults(board).some(same), 'the planted fault changes no reading');
+    if (!hidden.has(puzzle.circuit.id)) hidden.set(puzzle.circuit.id, hiddenFaults(board));
+    assert.ok(!hidden.get(puzzle.circuit.id)!.some((f) => JSON.stringify(f) === JSON.stringify(puzzle.fault)), 'the planted fault changes no reading');
     assert.deepEqual(accepted(puzzle.circuit.id, puzzle.fault), [`${puzzle.fault.part} ${puzzle.fault.kind}`]);
   });
 

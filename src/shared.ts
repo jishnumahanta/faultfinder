@@ -2,7 +2,7 @@
 import { openBoard, startAttempt, submitAnswer, takeReading } from './backend.ts';
 import type { Taken } from './analysis.ts';
 import { bench } from './bench.ts';
-import { CIRCUITS } from './boards.ts';
+import { CIRCUITS } from './circuits.ts';
 import { header } from './home.ts';
 import { html, put, type Markup } from './html.ts';
 import { story } from './story.ts';
