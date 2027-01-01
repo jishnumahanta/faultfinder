@@ -109,7 +109,7 @@ export async function teach(root: HTMLElement, live: () => boolean) {
     const at = (r: number, mode: 'dcv' | 'acv', red: string) => formatValue(mode, lookup(circuit.id, r, { mode, red, black: 'gnd' }));
     return html`<div class="sheet still">${raw(drawing(circuit, null, null, lit))}</div>
       <p>${circuit.about}</p>
-      <div class="scroll"><table><caption>Voltages to GND, to help you write the complaint</caption>
+      <div class="scroll" tabindex="0" role="region" aria-label="Voltages to GND"><table><caption>Voltages to GND, to help you write the complaint</caption>
         <thead><tr><th scope="col">Point</th><th scope="col">Healthy</th><th scope="col">With this fault</th></tr></thead>
         <tbody>${Object.entries(circuit.layout.points).filter(([p]) => p !== 'gnd').flatMap(([p, { label }]) => (signal ? ['dcv', 'acv'] as const : ['dcv'] as const).map((mode) =>
           html`<tr><th scope="row">${label}${signal ? (mode === 'dcv' ? ' DC' : ' AC') : ''}</th><td>${at(healthyRow(circuit.id), mode, p)}</td><td>${at(row, mode, p)}</td></tr>`))}</tbody></table></div>

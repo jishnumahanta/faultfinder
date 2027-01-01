@@ -25,7 +25,7 @@ export function home(solved: Record<string, number>): Markup {
       <div><h1>This board is dead. Find the broken part.</h1>
       <p>Put a meter on a faulty circuit, read the voltages and work out what failed. It is practice for the part of electronics that lectures skip, with no lab, no parts and nothing to burn.</p>
       <p class="row"><a class="button" href="#/board/${next.id}">${started ? 'Next board' : 'Start with the first board'}</a> <a class="button plain" href="#/example">See what a teacher sees</a></p></div>
-      <a class="sheet still picture" href="#/board/${PUZZLES[0].id}" aria-label="${PUZZLES[0].title}: open the first board">${raw(drawing(PUZZLES[0].circuit, null, null, ['D2']))}</a>
+      <a class="sheet still picture" href="#/board/${PUZZLES[0].id}" aria-label="${PUZZLES[0].title}: open the first board">${raw(drawing(PUZZLES[0].circuit, null, null, ['D2']).replace('role="group" aria-label="Circuit diagram"', 'aria-hidden="true"'))}</a>
     </section>
     <section class="code-entry">
       <form class="join" data-form="join"><label for="code">Has your teacher given you a code?</label>
@@ -57,7 +57,7 @@ export const guide = (): Markup => html`${header('#/guide')}<main class="page te
   <h2>4. Volts first, then power off</h2><p>Voltages show where the trouble is. Then switch off and use resistance, diode test or continuity to show which part it is.</p>
   <h2>5. Prove it</h2><p>Ask what else could give the same readings. If anything could, take one more reading that tells them apart.</p>
   <h2>The meter settings</h2>
-  <div class="scroll"><table><thead><tr><th scope="col">Setting</th><th scope="col">Power</th><th scope="col">What it tells you</th></tr></thead><tbody>
+  <div class="scroll" tabindex="0" role="region" aria-label="Meter settings"><table><thead><tr><th scope="col">Setting</th><th scope="col">Power</th><th scope="col">What it tells you</th></tr></thead><tbody>
     <tr><th scope="row">DC volts</th><td>On</td><td>The steady voltage between the probes. Start here, with black on GND.</td></tr>
     <tr><th scope="row">AC volts</th><td>On</td><td>Only the part of the voltage that changes. Use it to follow a signal.</td></tr>
     <tr><th scope="row">Resistance</th><td>Off</td><td>How hard it is for current to pass. OL means no path. Other parts joined to the same points also count.</td></tr>

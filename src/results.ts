@@ -38,7 +38,7 @@ export function results(root: HTMLElement) {
   }
 
   function table(): Markup {
-    return html`<div class="scroll"><table><caption class="sr">Students</caption>
+    return html`<div class="scroll" tabindex="0" role="region" aria-label="Students"><table><caption class="sr">Students</caption>
       <thead><tr><th scope="col">Student</th><th scope="col">Result</th><th scope="col">Readings</th><th scope="col">Wrong answers</th><th scope="col">Time</th></tr></thead>
       <tbody>${view.attempts.map((a) => {
         const last = a.finished_at ?? a.steps.at(-1)?.at;
