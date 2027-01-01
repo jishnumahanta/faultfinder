@@ -25,7 +25,7 @@ export function home(solved: Record<string, number>): Markup {
       <div><h1>This board is dead. Find the broken part.</h1>
       <p>Put a meter on a faulty circuit, read the voltages and work out what failed. It is practice for the part of electronics that lectures skip, with no lab, no parts and nothing to burn.</p>
       <p class="row"><a class="button" href="#/board/${next.id}">${started ? 'Next board' : 'Start with the first board'}</a> <a class="button plain" href="#/example">See what a teacher sees</a></p></div>
-      <a class="sheet still picture" href="#/board/${PUZZLES[0].id}" aria-label="${PUZZLES[0].title}: open the first board">${raw(drawing(PUZZLES[0].circuit, null, null, ['D2']).replace('role="group" aria-label="Circuit diagram"', 'aria-hidden="true"'))}</a>
+      <a class="sheet still picture" href="#/board/${PUZZLES[0].id}"><span class="sr">${PUZZLES[0].title}: open the first board</span>${raw(drawing(PUZZLES[0].circuit, null, null, ['D2']).replace('role="group" aria-label="Circuit diagram"', 'aria-hidden="true"'))}</a>
     </section>
     <section class="code-entry">
       <form class="join" data-form="join"><label for="code">Has your teacher given you a code?</label>
